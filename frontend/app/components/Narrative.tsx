@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { tb, tr, trn } from "../lib/i18n";
 import { api } from "../lib/api";
 import { AiOff, useAi } from "../lib/ai";
 
@@ -17,11 +18,11 @@ export default function Narrative({ topic, days, customer, category }: { topic: 
   }
   return (
     <section>
-      <div className="row"><button disabled={!ai || busy} onClick={run}>{busy ? "Reading..." : "Explain these numbers in words"}</button>
-        {ai === false && <AiOff what="the charts and tables are complete without it." />}</div>
+      <div className="row"><button disabled={!ai || busy} onClick={run}>{busy ? tr("Reading...") : tr("Explain these numbers in words")}</button>
+        {ai === false && <AiOff what={tr("the charts and tables are complete without it.")} />}</div>
       {err && <div className="err">{err}</div>}
-      {out && <><p><b>{out.headline}</b></p><ul>{out.points.map((p: string) => <li key={p}>{p}</li>)}</ul>
-        <p className="muted">Written by {out.model} from the numbers on this page; check anything that matters against the charts.</p></>}
+      {out && <><p><b>{tb(out.headline)}</b></p><ul>{out.points.map((p: string) => <li key={p}>{p}</li>)}</ul>
+        <p className="muted">{trn("Written by {0} from the numbers on this page; check anything that matters against the charts.", out.model)}</p></>}
     </section>
   );
 }

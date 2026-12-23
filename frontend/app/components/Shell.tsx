@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { type Lang, getLang, initLang, saveLang, tb, tr, trn } from "../lib/i18n";
 import { api } from "../lib/api";
 import { useRealMail } from "../lib/mail";
 import { PersonProvider, usePerson } from "../lib/person";
@@ -28,6 +29,11 @@ const NAV = [
   { href: "/settings", ico: "⚙", label: "Settings" },
 ];
 
+function LangSwitch() {
+  const flip = () => { saveLang(getLang() === "sr" ? "en" : "sr"); window.dispatchEvent(new Event("pp-lang")); };
+  return <button className="chip theme-switch" onClick={flip} data-testid="lang" title={getLang() === "sr" ? "Switch to English" : "Prebaci na srpski"}>{getLang() === "sr" ? "SR" : "EN"}</button>;
+}
+
 function ThemeSwitch() {
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   useEffect(() => {
@@ -41,8 +47,8 @@ function ThemeSwitch() {
     try { localStorage.setItem("pp_theme", next); } catch { /* storage blocked */ }
   };
   return (
-    <button className="chip theme-switch" onClick={flip} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title="Switch theme">
-      {theme === "dark" ? "☾ Dark" : "☀ Light"}
+    <button className="chip theme-switch" onClick={flip} aria-label={tr("Switch to {0} theme", theme === "dark" ? tr("light") : tr("dark"))} title={tr("Switch theme")}>
+      {theme === "dark" ? tr("☾ Dark") : tr("☀ Light")}
     </button>
   );
 }
@@ -60,19 +66,15 @@ function Top({ title }: { title: string }) {
   return (
     <header className="hud-top">
       <span className="title">{title}</span>
-      <span className={`chip ${down ? "bad" : "ok"}`}>{down ? "server unreachable" : "server online"}</span>
-      {health && <Link className={`chip ${health.ai_provider === "mock" ? "warn" : "ok"}`} href="/settings">AI: {health.ai_provider === "mock" ? "off (mock)" : health.ai_provider}</Link>}
-      {health && <Link className={`chip ${health.mail_mode === "real" ? "ok" : "warn"}`} href="/settings">mail: {health.mail_mode === "real" ? "real" : "demo"}</Link>}
+      <span className={`chip ${down ? "bad" : "ok"}`}>{down ? tr("server unreachable") : tr("server online")}</span>
+      {health && <Link className={`chip ${health.ai_provider === "mock" ? "warn" : "ok"}`} href="/settings">AI: {health.ai_provider === "mock" ? tr("off (mock)") : health.ai_provider}</Link>}
+      {health && <Link className={`chip ${health.mail_mode === "real" ? "ok" : "warn"}`} href="/settings">{trn("mail: {0}", health.mail_mode === "real" ? tr("real") : tr("demo"))}</Link>}
+      <LangSwitch />
       <ThemeSwitch />
       {health && health.mail_mode !== "real" && <a className="chip" href="http://localhost:8025" target="_blank" rel="noreferrer">Mailpit ↗</a>}
-      {auth?.enabled && auth.user ? (
-        <span className="person" data-testid="signed-in">Signed in: <b>{auth.user.name}</b> <span className="muted">({auth.user.roles.join(", ")})</span>{" "}
-          <button onClick={async () => { await api("/auth/logout", { method: "POST" }); await refreshAuth(); }}>Sign out</button></span>
-      ) : (
-        <label className="person">Working as:
-          <input placeholder="your name (needed for approvals)" value={person} onChange={(e) => setPerson(e.target.value)} />
-        </label>
-      )}
+      {auth?.enabled && auth.user ? (<span className="person" data-testid="signed-in">{trn("Signed in: {0}", <b>{auth.user.name}</b>)}{" "}<span className="muted">({auth.user.roles.map((x: string) => tb(x)).join(", ")})</span>{" "}
+          <button onClick={async () => { await api("/auth/logout", { method: "POST" }); await refreshAuth(); }}>{tr("Sign out")}</button></span>) : (<label className="person">{tr("Working as:")}<input placeholder={tr("your name (needed for approvals)")} value={person} onChange={(e) => setPerson(e.target.value)} />
+        </label>)}
     </header>
   );
 }
@@ -83,7 +85,19 @@ function Gate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/** The language is known only in the browser, so nothing is drawn before it is read. Switching redraws the page. */
 export default function Shell({ children }: { children: React.ReactNode }) {
+  const [lang, setLang] = useState<Lang | null>(null);
+  useEffect(() => {
+    setLang(initLang());
+    const change = () => setLang(getLang());
+    window.addEventListener("pp-lang", change);
+    return () => window.removeEventListener("pp-lang", change);
+  }, []);
+  return lang && <Frame key={lang}>{children}</Frame>;
+}
+
+function Frame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [waiting, setWaiting] = useState(0);
   const [today, setToday] = useState(0);
@@ -107,14 +121,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <div className="brand">POWER<b>PROCUREMENT</b></div>
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} className={`nav-item ${active(n.href) ? "active" : ""}`}>
-              <span className="nav-ico">{n.ico}</span>{n.label}
+              <span className="nav-ico">{n.ico}</span>{tb(n.label)}
               {n.href === "/approvals" && waiting > 0 && <span className="chip warn" style={{ marginLeft: "auto" }}>{waiting}</span>}
               {n.href === "/today" && today > 0 && <span className="chip warn" style={{ marginLeft: "auto" }}>{today}</span>}
             </Link>
           ))}
-          <div className="side-foot">{realMail === false && <>Demo: email goes only to Mailpit. </>}Every outgoing email is sent only after a person approves it.</div>
+          <div className="side-foot">{realMail === false && <>{tr("Demo: email goes only to Mailpit.")}{" "}</>}{tr("Every outgoing email is sent only after a person approves it.")}</div>
         </nav>
-        <Top title={current?.label ?? "PowerProcurement"} />
+        <Top title={tb(current?.label) ?? "PowerProcurement"} />
         <main className={`hud-main ${narrow ? "narrow" : ""}`}><Gate>{children}</Gate></main>
       </div>
     </PersonProvider>

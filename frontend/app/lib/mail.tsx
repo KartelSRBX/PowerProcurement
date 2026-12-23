@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { tr } from "./i18n";
 import { api } from "./api";
 
 /** True when approved letters go to real recipients, false in the demo (Mailpit), null until known. */
@@ -12,5 +13,5 @@ export function useRealMail(): boolean | null {
 
 /** Where the approved letter goes, as a tail for the approve buttons. */
 export function MailTo() {
-  return useRealMail() === false ? <> (demo: to Mailpit)</> : null;
+  return useRealMail() === false ? <>{" "}{tr("(demo: to Mailpit)")}</> : null;
 }

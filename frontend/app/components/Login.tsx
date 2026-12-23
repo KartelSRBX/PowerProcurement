@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { tr } from "../lib/i18n";
 import { api } from "../lib/api";
 import { usePerson } from "../lib/person";
 
@@ -16,12 +17,12 @@ export function Login() {
   }
   return (
     <div className="letter" style={{ maxWidth: "26rem", margin: "4rem auto" }} data-testid="login">
-      <h1>Sign in</h1>
-      <p className="muted">PowerProcurement. Every action is recorded under the name you sign in with.</p>
-      <div className="row"><input placeholder="name" autoComplete="username" style={{ flex: 1 }} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-      <div className="row"><input type="password" placeholder="password" autoComplete="current-password" style={{ flex: 1 }} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} onKeyDown={(e) => e.key === "Enter" && go()} /></div>
+      <h1>{tr("Sign in")}</h1>
+      <p className="muted">{tr("PowerProcurement. Every action is recorded under the name you sign in with.")}</p>
+      <div className="row"><input placeholder={tr("name")} autoComplete="username" style={{ flex: 1 }} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+      <div className="row"><input type="password" placeholder={tr("password")} autoComplete="current-password" style={{ flex: 1 }} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} onKeyDown={(e) => e.key === "Enter" && go()} /></div>
       {err && <div className="err">{err}</div>}
-      <div className="row"><button className="primary" disabled={!f.name.trim() || !f.password} onClick={go}>Sign in</button></div>
+      <div className="row"><button className="primary" disabled={!f.name.trim() || !f.password} onClick={go}>{tr("Sign in")}</button></div>
     </div>
   );
 }

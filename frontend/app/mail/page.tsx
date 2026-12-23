@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { tb, tr, trn } from "../lib/i18n";
 import { api, fmtDate } from "../lib/api";
 import { usePerson } from "../lib/person";
 
@@ -12,7 +13,7 @@ const STATUS: Record<string, [string, string]> = {
 };
 const KIND: Record<string, string> = { rfq: "supplier RFQ", quote: "customer quote", po: "purchase order", email: "customer email", followup: "supplier follow-up", reminder: "customer reminder", confirmation: "order confirmation", delivery: "delivery question" };
 
-const tag = (s: string) => { const [t, c] = STATUS[s] ?? [s, ""]; return <span className={`tag ${c}`}>{t}</span>; };
+const tag = (s: string) => { const [t, c] = STATUS[s] ?? [s, ""]; return <span className={`tag ${c}`}>{tb(t)}</span>; };
 
 // Draft only: pulls "500 pcs X" or "X - 500 pcs" lines out of the text so a person starts from
 // something. Not AI; the person checks and edits every line.
@@ -65,27 +66,20 @@ function RequestFromMail({ mail, onDone }: { mail: any; onDone: () => void }) {
   }
   return (
     <div className="letter">
-      <b>Create a request from this email</b>
-      {ai === "anthropic" ? (
-        <div className="row">
-          <button className="primary" onClick={parseWithAi} disabled={!!parsed}>Parse with AI</button>
-          <span className="muted">Sends this email’s text to the Claude API (billed to your key). A person still confirms the result.</span>
-        </div>
-      ) : (
-        <p className="muted">AI parsing is off. <Link href="/settings">Add your API key in Settings</Link> to turn it on. Until then the item list is drafted by a simple text rule (not AI): check and fix it, one item per line, like “500 x name”.</p>
-      )}
-      {parsed && (
-        <p>AI read this as {parsed.parsed?.is_request === false ? "not a request" : `${parsed.parsed?.items?.length ?? 0} item(s)`}, confidence {Math.round((parsed.confidence ?? 0) * 100)}%.{" "}
-          <Link href={`/requests/${parsed.id}`}>Open request #{parsed.id} to review and confirm</Link></p>
-      )}
-      <textarea value={items} onChange={(e) => setItems(e.target.value)} placeholder="500 x STM32F407VGT6" />
+      <b>{tr("Create a request from this email")}</b>
+      {ai === "anthropic" ? (<div className="row">
+          <button className="primary" onClick={parseWithAi} disabled={!!parsed}>{tr("Parse with AI")}</button>
+          <span className="muted">{tr("Sends this email’s text to the Claude API (billed to your key). A person still confirms the result.")}</span>
+        </div>) : (<p className="muted">{tr("AI parsing is off.")}{" "}<Link href="/settings">{tr("Add your API key in Settings")}</Link>{" "}{tr("to turn it on. Until then the item list is drafted by a simple text rule (not AI): check and fix it, one item per line, like “500 x name”.")}</p>)}
+      {parsed && (<p>{tr("AI read this as")}{" "}{parsed.parsed?.is_request === false ? tr("not a request") : tr("{0} item(s)", parsed.parsed?.items?.length ?? 0)}{trn(", confidence {0}%.", Math.round((parsed.confidence ?? 0) * 100))}{" "}<Link href={`/requests/${parsed.id}`}>{trn("Open request #{0} to review and confirm", parsed.id)}</Link></p>)}
+      <textarea value={items} onChange={(e) => setItems(e.target.value)} placeholder={tr("500 x STM32F407VGT6")} />
       <div className="row">
-        <select value={category} onChange={(e) => setCategory(e.target.value)}><option value="electronics">electronics</option><option value="it_hardware">IT-hardware</option><option value="other">other</option></select>
-        <select value={language} onChange={(e) => setLanguage(e.target.value)}><option value="en">customer language: en</option><option value="sr">customer language: sr</option></select>
-        <label>needed by <input type="date" value={neededBy} onChange={(e) => setNeededBy(e.target.value)} /></label>
-        <button className="primary" disabled={!person.trim() || !items.trim()} onClick={create}>Confirm as request</button>
+        <select value={category} onChange={(e) => setCategory(e.target.value)}><option value="electronics">{tr("electronics")}</option><option value="it_hardware">{tr("IT-hardware")}</option><option value="other">{tr("other")}</option></select>
+        <select value={language} onChange={(e) => setLanguage(e.target.value)}><option value="en">{tr("customer language: en")}</option><option value="sr">{tr("customer language: sr")}</option></select>
+        <label>{tr("needed by")}{" "}<input type="date" value={neededBy} onChange={(e) => setNeededBy(e.target.value)} /></label>
+        <button className="primary" disabled={!person.trim() || !items.trim()} onClick={create}>{tr("Confirm as request")}</button>
       </div>
-      {!person.trim() && <div className="muted">Enter your name at the top: a person confirms the request.</div>}
+      {!person.trim() && <div className="muted">{tr("Enter your name at the top: a person confirms the request.")}</div>}
       {err && <div className="err">{err}</div>}
     </div>
   );
@@ -109,20 +103,20 @@ function SupplierMail({ mail, onDone }: { mail: any; onDone: () => void }) {
   return (
     <div className="letter">
       {mail.status === "supplier"
-        ? <><b>Answer to request #{mail.route_request_id}</b> <span className="muted">{mail.route_reason}</span>
-          <div className="row"><Link href={`/requests/${mail.route_request_id}`}><button>Open the request</button></Link></div></>
-        : <><b>This looks like a supplier's mail, but it is not clear which request it answers.</b>
-          <div className="muted">{mail.route_reason}</div>
+        ? <><b>{trn("Answer to request #{0}", mail.route_request_id)}</b> <span className="muted">{tb(mail.route_reason)}</span>
+          <div className="row"><Link href={`/requests/${mail.route_request_id}`}><button>{tr("Open the request")}</button></Link></div></>
+        : <><b>{tr("This looks like a supplier's mail, but it is not clear which request it answers.")}</b>
+          <div className="muted">{tb(mail.route_reason)}</div>
           <div className="row">
             <select value={pick} onChange={(e) => setPick(e.target.value)}>
-              <option value="">Which request and supplier?</option>
-              {cands.map((c) => <option key={`${c.request_id}-${c.supplier_id}`} value={`${c.request_id}:${c.supplier_id}`}>Request #{c.request_id} · {c.supplier}</option>)}
+              <option value="">{tr("Which request and supplier?")}</option>
+              {cands.map((c) => <option key={`${c.request_id}-${c.supplier_id}`} value={`${c.request_id}:${c.supplier_id}`}>{trn("Request #{0} · {1}", c.request_id, c.supplier)}</option>)}
             </select>
-            <button className="primary" disabled={!named || !pick} onClick={() => { const [r, s] = pick.split(":").map(Number); act("attach", { request_id: r, supplier_id: s, by: person }); }}>Attach</button>
-            <button disabled={!named} onClick={() => act("not-supplier", { by: person })}>Not a supplier answer</button>
+            <button className="primary" disabled={!named || !pick} onClick={() => { const [r, s] = pick.split(":").map(Number); act("attach", { request_id: r, supplier_id: s, by: person }); }}>{tr("Attach")}</button>
+            <button disabled={!named} onClick={() => act("not-supplier", { by: person })}>{tr("Not a supplier answer")}</button>
           </div>
-          {cands.length === 0 && <div className="muted">No request is waiting for a supplier answer.</div>}
-          {!named && <div className="muted">Enter your name at the top: a person decides where it belongs.</div>}</>}
+          {cands.length === 0 && <div className="muted">{tr("No request is waiting for a supplier answer.")}</div>}
+          {!named && <div className="muted">{tr("Enter your name at the top: a person decides where it belongs.")}</div>}</>}
       {err && <div className="err">{err}</div>}
     </div>
   );
@@ -155,7 +149,7 @@ export default function MailPage() {
     setParseNote("Reading...");
     try {
       const r = await api<any>("/mail/parse-all", { method: "POST", json: { limit: 20 } });
-      setParseNote(`Read ${r.parsed + r.needs_review + r.not_request} email(s): ${r.parsed} parsed, ${r.needs_review} need your review, ${r.not_request} not requests${r.failed ? `, ${r.failed} failed` : ""}${r.left ? `; ${r.left} more waiting, press again` : ""}.`);
+      setParseNote(tr("Read {0} email(s): {1} parsed, {2} need your review, {3} not requests{4}{5}.", r.parsed + r.needs_review + r.not_request, r.parsed, r.needs_review, r.not_request, r.failed ? tr(", {0} failed", r.failed) : "", r.left ? tr("; {0} more waiting, press again", r.left) : ""));
       load();
     } catch (e: any) { setParseNote(e.message); }
   }
@@ -168,15 +162,15 @@ export default function MailPage() {
           {([["all", "All"], ["in", "Inbox"], ["out", "Sent"]] as const).map(([k, l]) => (
             <div key={k} className={`folder ${folder === k ? "active" : ""}`} onClick={() => setFolder(k)}><span>{l}</span><span className="muted">{counts[k]}</span></div>
           ))}
-          <div className="muted" style={{ marginTop: "1rem" }}>Outgoing emails are created only after a person approves.</div>
-          <button style={{ marginTop: ".8rem", width: "100%" }} onClick={demo}>Load 16 demo emails</button>
-          <button style={{ marginTop: ".5rem", width: "100%" }} onClick={parseAll} disabled={!aiOn} title={aiOn ? "" : "Add an API key in Settings"}>Parse all with AI</button>
-          {!aiOn && <div className="muted" style={{ marginTop: ".3rem" }}><Link href="/settings">Add a key</Link> to read the whole inbox at once.</div>}
+          <div className="muted" style={{ marginTop: "1rem" }}>{tr("Outgoing emails are created only after a person approves.")}</div>
+          <button style={{ marginTop: ".8rem", width: "100%" }} onClick={demo}>{tr("Load 16 demo emails")}</button>
+          <button style={{ marginTop: ".5rem", width: "100%" }} onClick={parseAll} disabled={!aiOn} title={aiOn ? "" : tr("Add an API key in Settings")}>{tr("Parse all with AI")}</button>
+          {!aiOn && <div className="muted" style={{ marginTop: ".3rem" }}><Link href="/settings">{tr("Add a key")}</Link>{" "}{tr("to read the whole inbox at once.")}</div>}
           {parseNote && <div className="muted" style={{ marginTop: ".3rem" }}>{parseNote}</div>}
         </div></div>
 
         <div className="pane">
-          <div className="pane-h"><input style={{ width: "100%" }} placeholder="Search sender, subject, text" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <div className="pane-h"><input style={{ width: "100%" }} placeholder={tr("Search sender, subject, text")} value={q} onChange={(e) => setQ(e.target.value)} /></div>
           {rows.map((m) => (
             <div key={m.key} className={`msg ${m.key === sel ? "sel" : ""}`} onClick={() => setSel(m.key)}>
               <div className="s">{m.direction === "out" ? "→ " : ""}{m.subject}</div>
@@ -184,33 +178,27 @@ export default function MailPage() {
               <div className="row" style={{ margin: ".2rem 0 0" }}>{tag(m.status)}<span className="muted">{fmtDate(m.at)}</span></div>
             </div>
           ))}
-          {rows.length === 0 && <div className="pane-b muted">No emails. Click “Load 16 demo emails” or create a request on the “Requests” tab.</div>}
+          {rows.length === 0 && <div className="pane-b muted">{tr("No emails. Click “Load 16 demo emails” or create a request on the “Requests” tab.")}</div>}
         </div>
 
         <div className="pane">
-          {!cur && <div className="pane-b muted">Pick an email on the left.</div>}
-          {cur && (
-            <>
+          {!cur && <div className="pane-b muted">{tr("Pick an email on the left.")}</div>}
+          {cur && (<>
               <div className="pane-h">
                 <div style={{ fontWeight: 700 }}>{cur.subject}</div>
-                <div className="muted">{cur.direction === "in" ? "From" : "To"}: {cur.counterparty} · {fmtDate(cur.at)}</div>
-                <div className="row" style={{ marginBottom: 0 }}><span className="tag acc">{KIND[cur.kind]}</span>{tag(cur.status)}{cur.approved_by && <span className="tag">approved by: {cur.approved_by}</span>}{cur.source && <span className="tag">source: {cur.source}</span>}</div>
+                <div className="muted">{cur.direction === "in" ? tr("From") : tr("To")}: {cur.counterparty} · {fmtDate(cur.at)}</div>
+                <div className="row" style={{ marginBottom: 0 }}><span className="tag acc">{tb(KIND[cur.kind])}</span>{tag(cur.status)}{cur.approved_by && <span className="tag">{trn("approved by: {0}", cur.approved_by)}</span>}{cur.source && <span className="tag">{trn("source: {0}", cur.source)}</span>}</div>
               </div>
               <div className="pane-b">
                 <pre className="body-text">{cur.body}</pre>
-                {cur.direction === "in" && cur.request && (
-                  <div className="letter">
-                    <b>Request #{cur.request.request_id}</b> · {cur.request.items} items · {cur.request.category} · language {cur.request.language} · confidence {Math.round((cur.request.confidence ?? 0) * 100)}% · {cur.request.model}
-                    <div className="row"><Link href={`/requests/${cur.request.request_id}`}><button>Open pipeline</button></Link><Link href={`/articles?request=${cur.request.request_id}`}><button>Match articles</button></Link><Link href={`/quote?request=${cur.request.request_id}`}><button>To the offer</button></Link></div>
-                  </div>
-                )}
+                {cur.direction === "in" && cur.request && (<div className="letter">{trn("{0} · {1} items · {2} · language {3} · confidence {4}% · {5}", <b>{trn("Request #{0}", cur.request.request_id)}</b>, cur.request.items, tb(cur.request.category), cur.request.language, Math.round((cur.request.confidence ?? 0) * 100), cur.request.model)}<div className="row"><Link href={`/requests/${cur.request.request_id}`}><button>{tr("Open pipeline")}</button></Link><Link href={`/articles?request=${cur.request.request_id}`}><button>{tr("Match articles")}</button></Link><Link href={`/quote?request=${cur.request.request_id}`}><button>{tr("To the offer")}</button></Link></div>
+                  </div>)}
                 {cur.direction === "in" && !cur.request && (cur.status === "supplier" || cur.status === "unattached")
                   && <SupplierMail key={cur.key} mail={cur} onDone={load} />}
                 {cur.direction === "in" && !cur.request && cur.status !== "supplier" && cur.status !== "unattached" && <RequestFromMail key={cur.key} mail={cur} onDone={load} />}
-                {cur.direction === "out" && cur.request && <div className="row"><Link href={`/requests/${cur.request.request_id}`}><button>Request #{cur.request.request_id}</button></Link></div>}
+                {cur.direction === "out" && cur.request && <div className="row"><Link href={`/requests/${cur.request.request_id}`}><button>{trn("Request #{0}", cur.request.request_id)}</button></Link></div>}
               </div>
-            </>
-          )}
+            </>)}
         </div>
       </div>
     </>

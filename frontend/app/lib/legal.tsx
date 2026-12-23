@@ -1,5 +1,6 @@
 "use client";
 
+import { tb, tr } from "./i18n";
 export const SEV_LABEL: Record<string, string> = { red: "Risk", yellow: "Check", info: "Note" };
 export const STATE_LABEL: Record<string, string> = { open: "Open", accepted: "Accepted", dismissed: "Dismissed", to_lawyer: "With the lawyer" };
 export const ROLE_LABEL: Record<string, string> = { buy: "We buy", sell: "We sell", both: "Both sides" };
@@ -13,19 +14,19 @@ export function toBase64(f: File) {
   return new Promise<string>((ok, no) => {
     const fr = new FileReader();
     fr.onload = () => ok(String(fr.result).split(",")[1] ?? "");
-    fr.onerror = () => no(new Error("the file could not be read in the browser"));
+    fr.onerror = () => no(new Error(tr("the file could not be read in the browser")));
     fr.readAsDataURL(f);
   });
 }
 
 export function Sev({ s }: { s: string }) {
-  return <span className={`sev ${s}`}>{SEV_LABEL[s] ?? s}</span>;
+  return <span className={`sev ${s}`}>{tb(SEV_LABEL[s]) ?? s}</span>;
 }
 
 export function Cite({ c }: { c: any }) {
   return (
-    <span className={`cite ${c.status}`} title={`${c.title || c.source}${c.heading ? " · " + c.heading : ""} — ${CITE_LABEL[c.status] ?? c.status}`}>
-      {c.short}{c.article ? ` art. ${c.article}` : ""} · {CITE_LABEL[c.status] ?? c.status}
+    <span className={`cite ${c.status}`} title={`${tb(c.title) || c.source}${c.heading ? " · " + tb(c.heading) : ""} — ${tb(CITE_LABEL[c.status]) ?? tb(c.status)}`}>
+      {c.short}{c.article ? ` ${tr("art. {0}", c.article)}` : ""} · {tb(CITE_LABEL[c.status]) ?? tb(c.status)}
     </span>
   );
 }

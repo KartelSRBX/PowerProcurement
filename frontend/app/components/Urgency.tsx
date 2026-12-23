@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { tb, tr, trn } from "../lib/i18n";
 import { api } from "../lib/api";
 
 const TAG: Record<string, string> = { overdue: "bad", today: "bad", soon: "warn", later: "", no_date: "" };
 const when = (s: string, days: number | null) =>
-  s === "overdue" ? `${-(days ?? 0)} day(s) late` : s === "today" ? "today" : s === "no_date" ? "no date" : `in ${days} day(s)`;
+  s === "overdue" ? tr("{0} day(s) late", -(days ?? 0)) : s === "today" ? tr("today") : s === "no_date" ? tr("no date") : tr("in {0} day(s)", days);
 
 /** Open requests that are marked urgent or carry a reply-by date: what still has to reach the customer as a quote. */
 export function UrgentBoard() {
@@ -16,15 +17,15 @@ export function UrgentBoard() {
   const c = v.counts;
   return (
     <section data-testid="urgent-board">
-      <h2>Urgent requests {c.overdue > 0 && <span className="tag bad">{c.overdue} late</span>} {c.today > 0 && <span className="tag bad">{c.today} due today</span>}</h2>
-      <p className="muted">Requests a person marked urgent or gave a reply-by date, still waiting for a quote to the customer. A request leaves the board when its quote is sent.</p>
-      <table><thead><tr><th>#</th><th>Customer</th><th>Subject</th><th>Reply by</th><th></th><th>Step</th><th>Next</th></tr></thead><tbody>
+      <h2>{tr("Urgent requests")}{" "}{c.overdue > 0 && <span className="tag bad">{trn("{0} late", c.overdue)}</span>} {c.today > 0 && <span className="tag bad">{trn("{0} due today", c.today)}</span>}</h2>
+      <p className="muted">{tr("Requests a person marked urgent or gave a reply-by date, still waiting for a quote to the customer. A request leaves the board when its quote is sent.")}</p>
+      <table><thead><tr><th>#</th><th>{tr("Customer")}</th><th>{tr("Subject")}</th><th>{tr("Reply by")}</th><th></th><th>{tr("Step")}</th><th>{tr("Next")}</th></tr></thead><tbody>
         {v.items.map((i: any) => (
           <tr key={i.request_id}>
             <td><Link href={`/requests/${i.request_id}`}>{i.request_id}</Link></td><td>{i.sender}</td><td>{i.subject}</td>
-            <td>{i.respond_by ?? <span className="muted">not set</span>}</td>
-            <td><span className={`tag ${TAG[i.state]}`}>{when(i.state, i.days_left)}</span> {i.urgent && <span className="tag bad">urgent</span>}</td>
-            <td><span className="tag">{i.stage}</span></td><td className="muted">{i.next}{i.note ? ` · ${i.note}` : ""}</td>
+            <td>{i.respond_by ?? <span className="muted">{tr("not set")}</span>}</td>
+            <td><span className={`tag ${TAG[i.state]}`}>{when(i.state, i.days_left)}</span> {i.urgent && <span className="tag bad">{tr("urgent")}</span>}</td>
+            <td><span className="tag">{tb(i.stage)}</span></td><td className="muted">{tb(i.next)}{i.note ? ` · ${tb(i.note)}` : ""}</td>
           </tr>))}
       </tbody></table>
     </section>
@@ -52,17 +53,17 @@ export function UrgencyPanel({ id, who }: { id: string | number; who: string }) 
   return (
     <div className="letter" data-testid="urgency">
       <div className="row">
-        <b>Urgency</b>
-        {d.urgent && <span className="tag bad">urgent</span>}
-        {d.respond_by && <span className={`tag ${TAG[d.state]}`}>reply by {d.respond_by}: {when(d.state, d.days_left)}</span>}
-        {d.needed_by && <span className="muted">customer needs the goods by {d.needed_by}{d.needed_in_days != null ? ` (${d.needed_in_days} day(s))` : ""}</span>}
-        {d.set_by && <span className="muted">set by {d.set_by}</span>}
+        <b>{tr("Urgency")}</b>
+        {d.urgent && <span className="tag bad">{tr("urgent")}</span>}
+        {d.respond_by && <span className={`tag ${TAG[d.state]}`}>{trn("reply by {0}: {1}", d.respond_by, when(d.state, d.days_left))}</span>}
+        {d.needed_by && <span className="muted">{trn("customer needs the goods by {0}", d.needed_by)}{d.needed_in_days != null ? ` ${tr("({0} day(s))", d.needed_in_days)}` : ""}</span>}
+        {d.set_by && <span className="muted">{trn("set by {0}", d.set_by)}</span>}
       </div>
       <div className="row">
-        <label><input type="checkbox" checked={f.urgent} onChange={(e) => setF({ ...f, urgent: e.target.checked })} /> urgent</label>
-        <label>Reply to the customer by <input type="date" value={f.respond_by} onChange={(e) => setF({ ...f, respond_by: e.target.value })} /></label>
-        <input placeholder="why (optional)" style={{ flex: 1 }} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
-        <button className="primary" disabled={!who} onClick={save}>Save</button>
+        <label><input type="checkbox" checked={f.urgent} onChange={(e) => setF({ ...f, urgent: e.target.checked })} />{" "}{tr("urgent")}</label>
+        <label>{tr("Reply to the customer by")}{" "}<input type="date" value={f.respond_by} onChange={(e) => setF({ ...f, respond_by: e.target.value })} /></label>
+        <input placeholder={tr("why (optional)")} style={{ flex: 1 }} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+        <button className="primary" disabled={!who} onClick={save}>{tr("Save")}</button>
       </div>
       {err && <div className="err">{err}</div>}
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { tb, tr, trn } from "./lib/i18n";
 import { api } from "./lib/api";
 import { usePerson } from "./lib/person";
 import { InvoiceMismatches } from "./components/InvoiceMismatches";
@@ -41,32 +42,32 @@ export default function Home() {
 
   return (
     <>
-      <h1>Requests</h1>
-      <p className="muted">Backend: {health ? `up · AI: ${health.ai_provider} · mail: ${health.mail_mode}` : "unreachable"}</p>
+      <h1>{tr("Requests")}</h1>
+      <p className="muted">{tr("Backend:")}{" "}{health ? tr("up · AI: {0} · mail: {1}", health.ai_provider, health.mail_mode) : tr("unreachable")}</p>
       {err && <div className="err">{err}</div>}
       <UrgentBoard />
       <Overdue />
       <InvoiceMismatches />
       <section>
-        <h2>New request (entered by a person; email parsing needs an AI key)</h2>
+        <h2>{tr("New request (entered by a person; email parsing needs an AI key)")}</h2>
         <div className="row"><input value={f.sender} onChange={(e) => setF({ ...f, sender: e.target.value })} />
           <input value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} /></div>
         <textarea value={f.items} onChange={(e) => setF({ ...f, items: e.target.value })} />
         <div className="row">
-          <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}><option>electronics</option><option>it_hardware</option><option>other</option></select>
-          <select value={f.language} onChange={(e) => setF({ ...f, language: e.target.value })}><option value="en">Customer language: en</option><option value="sr">Customer language: sr</option></select>
-          <label>Needed by <input type="date" value={f.needed_by} onChange={(e) => setF({ ...f, needed_by: e.target.value })} /></label>
-          <button className="primary" disabled={!name.trim()} onClick={create}>Create request</button>
+          <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}><option>{tr("electronics")}</option><option>{tr("it_hardware")}</option><option>{tr("other")}</option></select>
+          <select value={f.language} onChange={(e) => setF({ ...f, language: e.target.value })}><option value="en">{tr("Customer language: en")}</option><option value="sr">{tr("Customer language: sr")}</option></select>
+          <label>{tr("Needed by")}{" "}<input type="date" value={f.needed_by} onChange={(e) => setF({ ...f, needed_by: e.target.value })} /></label>
+          <button className="primary" disabled={!name.trim()} onClick={create}>{tr("Create request")}</button>
         </div>
       </section>
       <section>
         <table>
-          <thead><tr><th>#</th><th>Customer</th><th>Subject</th><th>Status</th></tr></thead>
+          <thead><tr><th>#</th><th>{tr("Customer")}</th><th>{tr("Subject")}</th><th>{tr("Status")}</th></tr></thead>
           <tbody>{reqs.map((r) => (
-            <tr key={r.id}><td><a href={`/requests/${r.id}`}>{r.id}</a></td><td>{r.sender}</td><td>{r.subject}</td><td><span className="tag">{r.status}</span> {r.urgent && <span className="tag bad">urgent</span>} {r.respond_by && <span className="muted">reply by {r.respond_by}</span>}</td></tr>
+            <tr key={r.id}><td><a href={`/requests/${r.id}`}>{r.id}</a></td><td>{r.sender}</td><td>{r.subject}</td><td><span className="tag">{tb(r.status)}</span> {r.urgent && <span className="tag bad">{tr("urgent")}</span>} {r.respond_by && <span className="muted">{trn("reply by {0}", r.respond_by)}</span>}</td></tr>
           ))}</tbody>
         </table>
-        {reqs.length === 0 && <p className="muted">No requests yet.</p>}
+        {reqs.length === 0 && <p className="muted">{tr("No requests yet.")}</p>}
       </section>
     </>
   );

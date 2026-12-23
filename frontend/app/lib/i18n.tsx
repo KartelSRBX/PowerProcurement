@@ -1,7 +1,10 @@
 "use client";
 
 import { Fragment, createElement, type ReactNode } from "react";
-import { SR } from "./sr";
+import { SR_UI } from "./sr";
+import { SR_SERVER } from "./sr-server";
+
+const SR: Record<string, string> = { ...SR_UI, ...SR_SERVER };
 
 export type Lang = "en" | "sr";
 const KEY = "pp_lang";
@@ -51,9 +54,15 @@ export function tb(text: string | null | undefined): string | null | undefined;
 export function tb(text: any): any {
   if (current !== "sr" || typeof text !== "string" || !text) return text;
   if (SR[text] !== undefined) return SR[text];
-  patterns ??= Object.entries(SR).filter(([k]) => /\{\d+\}/.test(k)).map(([k, to]) => ({
-    re: new RegExp(`^${k.split(/\{\d+\}/).map(esc).join("([\\s\\S]+?)")}$`), to, size: k.replace(/\{\d+\}/g, "").length,
-  })).filter((p) => p.size > 5).sort((a, b) => b.size - a.size);
+  // A heading in front of a finding ("No warranty clause: no warranty clause found") is two texts.
+  const colon = text.indexOf(": ");
+  if (colon > 0 && SR[text.slice(0, colon)] !== undefined) return `${SR[text.slice(0, colon)]}: ${tb(text.slice(colon + 2))}`;
+  patterns ??= Object.entries(SR_SERVER).filter(([k]) => /\{\d+\}/.test(k)).map(([k, to]) => {
+    const size = k.replace(/\{\d+\}/g, "").length;
+    // A short ending ("{0} days") takes one word, so that it does not rewrite a person's sentence.
+    const value = size <= 12 && /^\{0\}[^{]*$/.test(k) ? "(\\S+)" : "([\\s\\S]+?)";
+    return { re: new RegExp(`^${k.split(/\{\d+\}/).map(esc).join(value)}$`), to, size };
+  }).filter((p) => p.size > 3).sort((a, b) => b.size - a.size);
   for (const p of patterns) {
     const m = p.re.exec(text);
     if (m) return p.to.replace(/\{(\d+)\}/g, (_w, n) => tb(m[Number(n) + 1]) ?? "");

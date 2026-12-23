@@ -1,0 +1,23 @@
+Incoterms
+CN
+{0} · {1} EUR
+ABC
+XYZ
+Status
+demo
+python -m app.legal.loader --all
+500 x STM32F407VGT6
+{0} → EUR
+status
+Server
+uv run python -m app.duty.loader --pdf tariff.pdf --source "..." --by "your name" --csv-out tariff.csv
+AI (Anthropic Claude)
+Model
+sk-ant-...
+≈ EUR
+$ref
+$subject
+$customer
+$items
+$needed_by
+{"PRIORITY": "2", "TAGS": ["PowerProcurement"]}
