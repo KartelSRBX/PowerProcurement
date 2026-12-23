@@ -274,7 +274,8 @@ def render_xlsx(settings: Settings, doc: OrderDoc) -> bytes:
             cell.font = font
         return cell
 
-    put(1, 1, f"{t['name']} {t['no'] if doc.lang == 'en' else 'br.'} {doc.number}", Font(name="Calibri", bold=True, size=14))
+    heading = f"{t['name']} {t['no'] if doc.lang == 'en' else 'br.'} {doc.number}"
+    put(1, 1, heading, Font(name="Calibri", bold=True, size=14))
     facts = [
         (t["date"], doc.issued.isoformat() if doc.lang == "en" else day(doc.issued, "sr")),
         (t["buyer"], settings.company_name.strip()),
