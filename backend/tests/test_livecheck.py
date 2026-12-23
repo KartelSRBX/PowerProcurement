@@ -17,6 +17,16 @@ GOOD = {
         "needed_by": "2027-02-15",
         "delivery_country": "RS",
     },
+    "supplier_scan": {
+        "transcript": "PONUDA br. 114/2026\nRaspberry Pi 5 8GB | 25 kom | 78,50 EUR/kom",
+        "is_offer": True,
+        "lines": [
+            {"item": 1, "unit_price": 78.5, "currency": "EUR"},
+            {"item": 2, "unit_price": 9.9, "currency": "EUR"},
+        ],
+        "lead_time_days": 14,
+        "missing": ["warranty"],
+    },
     "customer_answer": {"kind": "counter", "price": 2700, "currency": "EUR"},
     "quote_draft": {
         "subject": "Ponuda [PP-00077]",
@@ -29,7 +39,7 @@ class Fake:
     def __init__(self, answers, confidence=0.95):
         self.answers, self.confidence = answers, confidence
 
-    def extract(self, prompt, variables, schema):
+    def extract(self, prompt, variables, schema, files=()):
         return AIResult(
             schema.model_validate(self.answers[prompt.id] | {"confidence": self.confidence}),
             "fake",

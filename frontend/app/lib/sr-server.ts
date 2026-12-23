@@ -1306,4 +1306,10 @@ export const SR_SERVER: Record<string, string> = {
   "The provisions on the list of customs declarations for the export of goods apply later than the rest of the law, from 1 July 2027. Not relevant if you do not export.": "Odredbe o listi carinskih deklaracija za izvoz dobara primenjuju se kasnije od ostatka zakona, od 1. jula 2027. Ako ne izvozite, ovo se na vas ne odnosi.",
   "Check the by-law on the content of the list before the date.": "Proverite podzakonski akt o sadržini liste pre tog datuma.",
   "Whether invoices from foreign suppliers go through SEF was not found in the pages read. Do not assume either way. For the customs declarations of imports see the lines on the law of August 2026.": "Na pročitanim stranicama nije pronađeno da li fakture stranih dobavljača idu kroz SEF. Nemojte ništa pretpostavljati. Za carinske deklaracije pri uvozu vidite redove o zakonu iz avgusta 2026.",
+  "read from a scan or a photo: compare every number with the document": "pročitano sa skena ili fotografije: uporedite svaki broj sa dokumentom",
+  "this file is a scan or a photo, and only the AI can read it: add a key in Settings, or enter the numbers by hand": "ovaj fajl je sken ili fotografija i može da ga pročita samo AI: dodajte ključ u Podešavanjima ili ručno unesite brojeve",
+  "this photo is too large; save it smaller and try again": "fotografija je prevelika; sačuvajte je u manjoj veličini i pokušajte ponovo",
+  "this photo could not be opened; save it as JPG or PNG and try again": "fotografija ne može da se otvori; sačuvajte je kao JPG ili PNG i pokušajte ponovo",
+  "a photo has no text to read; paste the text or enter the numbers by hand": "fotografija nema tekst za čitanje; nalepite tekst ili ručno unesite brojeve",
+  "this scan has {0} pages, at most {1} are read; send only the offer": "ovaj sken ima {0} strana, čita se najviše {1}; pošaljite samo ponudu",
 };

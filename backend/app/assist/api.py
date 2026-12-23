@@ -103,8 +103,11 @@ def add_reply_file(
             data = base64.b64decode(body.content_base64, validate=True)
         except (binascii.Error, ValueError) as exc:
             raise PipelineError("the file could not be decoded") from exc
-        text = files.extract_text(body.filename, data)
-        return replies.extract_reply(session, settings, request_id, body.supplier_id, text, body.entered_by)
+        scan = files.scan(body.filename, data)
+        text = files.extract_text(body.filename, data) if scan is None else files.label(body.filename)
+        return replies.extract_reply(
+            session, settings, request_id, body.supplier_id, text, body.entered_by, scan
+        )
 
     return guarded(read)
 

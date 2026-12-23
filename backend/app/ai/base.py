@@ -34,8 +34,22 @@ class AIResult[T: Confident]:
     output_tokens: int = 0
 
 
+@dataclass(frozen=True)
+class AIFile:
+    """A PDF or a picture that goes to the model as it is, when there is no text to send."""
+
+    media_type: str  # application/pdf or image/...
+    data: bytes
+
+
 class AIAdapter(Protocol):
-    def extract(self, prompt: PromptTemplate, variables: dict[str, str], schema: type[T]) -> AIResult[T]: ...
+    def extract(
+        self,
+        prompt: PromptTemplate,
+        variables: dict[str, str],
+        schema: type[T],
+        files: tuple[AIFile, ...] = (),
+    ) -> AIResult[T]: ...
 
 
 def needs_human(result: AIResult, threshold: float) -> bool:

@@ -18,8 +18,10 @@ class FakeAI:
     def __init__(self):
         self.answers: dict = {}
         self.calls: list[tuple[str, dict]] = []
+        self.files: tuple = ()
 
-    def extract(self, prompt, variables, schema):
+    def extract(self, prompt, variables, schema, files=()):
+        self.files = files
         self.calls.append((prompt.id, variables))
         answer = self.answers[prompt.id]
         answer = answer(variables) if callable(answer) else answer

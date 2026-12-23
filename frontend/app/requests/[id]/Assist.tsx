@@ -82,7 +82,7 @@ export function ReplyPanel({ id, who, ai, d, act, post }: Ctx) {
           <option value="">{tr("Which supplier answered?")}</option>
           {asked.map((r: any) => <option key={r.supplier_id} value={r.supplier_id}>{r.supplier}</option>)}</select></div>
         <textarea placeholder={tr("Paste the supplier's email here")} value={text} onChange={(e) => { setText(e.target.value); setFile(null); }} disabled={!!file} />
-        <div className="row"><label>{tr("or a file (PDF, Excel .xlsx, CSV, text)")}{" "}<input type="file" accept=".pdf,.xlsx,.xlsm,.csv,.txt" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+        <div className="row"><label>{ai ? tr("or a file (PDF, scan, photo, Excel .xlsx, CSV, text)") : tr("or a file (PDF, Excel .xlsx, CSV, text)")}{" "}<input type="file" accept=".pdf,.xlsx,.xlsm,.csv,.txt,.jpg,.jpeg,.png,.webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
           {file && <button onClick={() => setFile(null)}>{trn("Remove {0}", file.name)}</button>}</div>
         <div className="row"><button className="primary" disabled={!who || !sid || (!file && !text.trim())} onClick={read}>{ai ? tr("Read with AI") : tr("Continue")}</button>
           {!who && <span className="muted">{tr("Enter your name at the top first.")}</span>}</div>

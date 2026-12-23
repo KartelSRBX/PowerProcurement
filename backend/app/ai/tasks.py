@@ -7,7 +7,7 @@ from collections.abc import Callable
 from sqlalchemy.orm import Session
 
 from app.ai import load_prompt, make_adapter, usage
-from app.ai.base import AIAdapter, AIResult, T
+from app.ai.base import AIAdapter, AIFile, AIResult, T
 from app.config import Settings
 from app.models import AuditLog
 
@@ -32,13 +32,16 @@ def run_task(
     variables: dict[str, str],
     schema: type[T],
     version: str = "v1",
+    files: tuple[AIFile, ...] = (),
 ) -> tuple[AIResult[T] | None, str | None]:
     """Returns (result, note). (None, None): AI is off. (None, note): the call failed or was too
     unsure; note says why and the caller falls back. Never raises for model or network trouble."""
     if not ai_enabled(settings):
         return None, None
     try:
-        result = _factory(settings).extract(load_prompt(prompt_id, version), variables, schema)
+        result = _factory(settings).extract(
+            load_prompt(prompt_id, version), variables, schema, *([files] if files else [])
+        )
     except Exception as exc:  # noqa: BLE001 - any model or network failure must fall back, not break the step
         reason = f"{type(exc).__name__}: {str(exc)[:200]}"
         session.add(

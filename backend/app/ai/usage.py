@@ -14,7 +14,9 @@ from app.ai.base import AIResult
 from app.config import Settings
 from app.models import AiUsage
 
-DOCUMENT_PROMPTS = frozenset({"intake", "supplier_reply", "customer_answer", "contract_review"})
+DOCUMENT_PROMPTS = frozenset(
+    {"intake", "supplier_reply", "supplier_scan", "customer_answer", "contract_review"}
+)
 WARN_SHARE = 0.8  # of the monthly limit
 
 

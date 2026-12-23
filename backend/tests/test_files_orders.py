@@ -132,7 +132,7 @@ def test_uploaded_excel_is_read_like_a_pasted_answer(ai):  # noqa: F811
 def test_upload_problems_are_plain_409s(ai):  # noqa: F811
     c, fake = ai
     rid, sids = sent_flow(c, fake)
-    assert upload(c, rid, sids[0], "scan.pdf", make_pdf(None)).status_code == 409
+    assert upload(c, rid, sids[0], "photo.jpg", b"not a picture").status_code == 409
     assert upload(c, rid, sids[0], "x.docx", b"zip").status_code == 409
     bad = c.post(
         f"/requests/{rid}/replies/file",

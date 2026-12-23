@@ -18,10 +18,17 @@ from dataclasses import dataclass
 from pydantic import BaseModel
 
 from app.ai import load_prompt
-from app.ai.base import AIAdapter, AIResult
+from app.ai.base import AIAdapter, AIFile, AIResult
 from app.ai.tasks import set_adapter_factory
 from app.assist import drafts
-from app.assist.schemas import CustomerAnswer, Narrative, ScoreExplanation, SupplierPool, SupplierReply
+from app.assist.schemas import (
+    CustomerAnswer,
+    Narrative,
+    ScannedReply,
+    ScoreExplanation,
+    SupplierPool,
+    SupplierReply,
+)
 from app.config import Settings
 from app.intake.schemas import ParsedRequest
 from app.legal.schemas import ContractReview
@@ -55,9 +62,9 @@ class Watch:
         self.inner = inner
         self.last: AIResult | None = None
 
-    def extract(self, prompt, variables, schema):
+    def extract(self, prompt, variables, schema, *files):
         self.last = None
-        self.last = self.inner.extract(prompt, variables, schema)
+        self.last = self.inner.extract(prompt, variables, schema, *files)
         return self.last
 
 
@@ -214,6 +221,10 @@ READING: list[tuple[str, dict[str, str], type[BaseModel], Callable]] = [
 ]  # fmt: skip
 
 
+def _variables(step: str) -> dict[str, str]:
+    return next(v for name, v, _, _ in READING if name == step)
+
+
 def _letters(s: Settings, db) -> dict[str, Callable[[], tuple]]:
     needs = ["cenu po komadu", "rok isporuke"]
     sup = "Dobavljač d.o.o."
@@ -233,8 +244,38 @@ def _letters(s: Settings, db) -> dict[str, Callable[[], tuple]]:
     }
 
 
+SCAN = "supplier_scan"
+SCAN_LINES = (
+    "PONUDA br. 114/2026",
+    "Raspberry Pi 5 8GB (SC1112)    25 kom    78,50 EUR/kom",
+    "Napajanje 27W USB-C            25 kom     9,90 EUR/kom",
+    "Rok isporuke: 2 nedelje. Avans 30%. Ponuda važi do 31.01.2027.",
+)
+
+
+def scanned_offer() -> bytes:
+    """An invented offer as a slightly crooked grey photo, so that there is no text layer to lean on."""
+    import io
+
+    from PIL import Image, ImageDraw, ImageFont
+
+    from app.quotes.pdf import FONTS
+
+    page = Image.new("L", (1600, 900), 235)
+    draw, font = ImageDraw.Draw(page), ImageFont.truetype(str(FONTS / "DejaVuSans.ttf"), 38)
+    for n, line in enumerate(SCAN_LINES):
+        draw.text((100, 140 + n * 120), line, fill=45, font=font)
+    out = io.BytesIO()
+    page.rotate(1.5, fillcolor=235).save(out, "JPEG", quality=70)
+    return out.getvalue()
+
+
+def _scan(p: ScannedReply) -> str:
+    return _reply(p) or _wrong(transcript="114/2026" in p.transcript and "78,50" in p.transcript)
+
+
 def steps() -> list[str]:
-    return [r[0] for r in READING] + list(_letters(None, None))
+    return [r[0] for r in READING] + [SCAN] + list(_letters(None, None))
 
 
 def run_checks(adapter: AIAdapter, settings: Settings, only: str | None = None, say=lambda o: None):
@@ -265,6 +306,16 @@ def run_checks(adapter: AIAdapter, settings: Settings, only: str | None = None, 
             except Exception as exc:  # noqa: BLE001 - one failed step must not hide the others
                 problem = f"{type(exc).__name__}: {str(exc)[:200]}"
             note(step, t, problem)
+    if only in (None, SCAN):
+        t = time.monotonic()
+        try:
+            variables = {k: v for k, v in _variables("supplier_reply").items() if k != "text"}
+            files = (AIFile("image/jpeg", scanned_offer()),)
+            problem = _scan(watch.extract(load_prompt(SCAN, "v1"), variables, ScannedReply, files).parsed)
+            problem = problem and f"wrong: {problem}"
+        except Exception as exc:  # noqa: BLE001 - as above
+            problem = f"{type(exc).__name__}: {str(exc)[:200]}"
+        note(SCAN, t, problem)
     set_adapter_factory(lambda _settings: watch)
     try:
         for step in _letters(settings, None):

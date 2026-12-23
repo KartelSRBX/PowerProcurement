@@ -55,6 +55,14 @@ class SupplierReply(Confident):
     problems: list[str] = []  # anything unusual: substitutes, partial coverage, conditions
 
 
+class _Transcript(BaseModel):
+    transcript: str  # what the document says, for the person who compares it with the paper
+
+
+class ScannedReply(SupplierReply, _Transcript):
+    """The transcript is the first field, so the model writes down the text before it draws facts from it."""
+
+
 class CustomerAnswer(Confident):
     kind: Literal["accepted", "counter", "rejected", "silence", "unclear"]
     price: float | None = None

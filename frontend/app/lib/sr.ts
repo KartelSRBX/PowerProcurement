@@ -1282,4 +1282,5 @@ export const SR_UI: Record<string, string> = {
   "Create the administrator": "Napravite administratora",
   "Nobody has an account here yet. Choose your name and a password of at least 10 characters; you add the others in Settings.": "Ovde još niko nema nalog. Unesite svoje ime i lozinku od najmanje 10 znakova; ostale dodajete u Podešavanjima.",
   "Create and sign in": "Napravi i prijavi se",
+  "or a file (PDF, scan, photo, Excel .xlsx, CSV, text)": "ili fajl (PDF, sken, fotografija, Excel .xlsx, CSV, tekst)",
 };

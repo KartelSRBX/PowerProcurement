@@ -7,8 +7,10 @@ from datetime import UTC, date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai.base import AIFile
 from app.ai.tasks import ai_enabled, run_task
 from app.assist.drafts import items_text
+from app.assist.schemas import ScannedReply
 from app.assist.schemas import SupplierReply as ReplyAnswer
 from app.config import Settings
 from app.currency import convert
@@ -105,8 +107,15 @@ def _needs(proposal: dict, parsed: ReplyAnswer | None) -> list[str]:
 
 
 def extract_reply(
-    session: Session, settings: Settings, request_id: int, supplier_id: int, text: str, entered_by: str
+    session: Session,
+    settings: Settings,
+    request_id: int,
+    supplier_id: int,
+    text: str,
+    entered_by: str,
+    scan: AIFile | None = None,
 ) -> dict:
+    """scan: a photo or a scanned PDF that the model reads itself; text is then only the name of the file."""
     by = _need_person(entered_by)
     get_request(session, request_id)
     if not text.strip():
@@ -119,31 +128,39 @@ def extract_reply(
     )
     if sup is None or sent is None:
         raise PipelineError("no letter has been sent to this supplier for this request")
+    if scan is not None and not ai_enabled(settings):
+        raise PipelineError(
+            "this file is a scan or a photo, and only the AI can read it: add a key in Settings, "
+            "or enter the numbers by hand"
+        )
     items = items_of(session, request_id)
     note = None
     parsed: ReplyAnswer | None = None
     read_by = "manual"
     if ai_enabled(settings):
-        result, note = run_task(
-            session,
-            settings,
-            "supplier_reply",
-            {
-                "items": "\n".join(
-                    f"{n}. [{i.quantity:g}] {i.description}"
-                    + (f" (part number {i.part_number})" if i.part_number else "")
-                    if i.quantity is not None
-                    else f"{n}. [?] {i.description}"
-                    for n, i in enumerate(items, start=1)
-                ),
-                "received_date": datetime.now(UTC).date().isoformat(),
-                "supplier_name": sup.name,
-                "text": text.strip(),
-            },
-            ReplyAnswer,
-        )
+        variables = {
+            "items": "\n".join(
+                f"{n}. [{i.quantity:g}] {i.description}"
+                + (f" (part number {i.part_number})" if i.part_number else "")
+                if i.quantity is not None
+                else f"{n}. [?] {i.description}"
+                for n, i in enumerate(items, start=1)
+            ),
+            "received_date": datetime.now(UTC).date().isoformat(),
+            "supplier_name": sup.name,
+        }
+        if scan is None:
+            result, note = run_task(
+                session, settings, "supplier_reply", variables | {"text": text.strip()}, ReplyAnswer
+            )
+        else:
+            result, note = run_task(
+                session, settings, "supplier_scan", variables, ScannedReply, files=(scan,)
+            )
         if result is not None:
             parsed, read_by = result.parsed, result.model
+            if scan is not None:
+                text = f"{text}\n{parsed.transcript.strip()}"[:MAX_TEXT]
     proposal = {
         "total_price": None,
         "currency": None,
@@ -156,6 +173,8 @@ def extract_reply(
         proposal, warnings = proposal_from(items, parsed)
     elif parsed is not None:
         warnings.append("the AI did not read this as a price offer")
+    if scan is not None and parsed is not None:
+        warnings.append("read from a scan or a photo: compare every number with the document")
     missing = _needs(proposal, parsed)
     row = SupplierReply(
         request_id=request_id,

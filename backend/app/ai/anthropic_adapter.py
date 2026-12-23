@@ -1,5 +1,13 @@
-from app.ai.base import AIResult, T
+import base64
+
+from app.ai.base import AIFile, AIResult, T
 from app.ai.prompts import PromptTemplate
+
+
+def _block(file: AIFile) -> dict:
+    kind = "document" if file.media_type == "application/pdf" else "image"
+    data = base64.b64encode(file.data).decode()
+    return {"type": kind, "source": {"type": "base64", "media_type": file.media_type, "data": data}}
 
 
 class AnthropicAdapter:
@@ -16,11 +24,20 @@ class AnthropicAdapter:
         self.model = model
         self.max_tokens = max_tokens
 
-    def extract(self, prompt: PromptTemplate, variables: dict[str, str], schema: type[T]) -> AIResult[T]:
+    def extract(
+        self,
+        prompt: PromptTemplate,
+        variables: dict[str, str],
+        schema: type[T],
+        files: tuple[AIFile, ...] = (),
+    ) -> AIResult[T]:
+        text = prompt.render(variables)
+        # Files come before the text: the model reads them better that way.
+        content = [*map(_block, files), {"type": "text", "text": text}] if files else text
         response = self.client.messages.parse(
             model=self.model,
             max_tokens=self.max_tokens,
-            messages=[{"role": "user", "content": prompt.render(variables)}],
+            messages=[{"role": "user", "content": content}],
             output_format=schema,
         )
         # Anything but a normal end (max_tokens, refusal, schema_enforcement_failed) is not a usable answer.
