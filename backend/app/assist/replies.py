@@ -17,7 +17,6 @@ from app.models import (
     CustomerQuote,
     InboxEmail,
     Offer,
-    PurchaseOrder,
     Rfq,
     Supplier,
     SupplierReply,
@@ -25,7 +24,9 @@ from app.models import (
 from app.pipeline.service import (
     PipelineError,
     _need_person,
+    active_order,
     add_offer,
+    check_offer_numbers,
     clean_terms,
     get_request,
     items_of,
@@ -286,8 +287,7 @@ def confirm_reply(
         raise LookupError("reply not found")
     if reply.status != "extracted":
         raise PipelineError("this answer was already turned into an offer")
-    if total_price <= 0 or lead_time_days < 0:
-        raise PipelineError("the total must be above zero and the lead time cannot be negative")
+    check_offer_numbers(total_price, lead_time_days)
     source = "manual" if reply.read_by == "manual" else "ai-reviewed"
     terms = clean_terms(valid_until, incoterm, incoterm_place, payment_days)
     existing = session.scalar(
@@ -311,9 +311,7 @@ def confirm_reply(
     else:  # a later answer (for example after a follow-up) replaces the earlier numbers
         if session.scalar(
             select(CustomerQuote.id).where(CustomerQuote.request_id == reply.request_id).limit(1)
-        ) or session.scalar(
-            select(PurchaseOrder.id).where(PurchaseOrder.request_id == reply.request_id).limit(1)
-        ):
+        ) or active_order(session, reply.request_id):
             raise PipelineError(
                 "a customer quote or an order already exists for this request, so the offer cannot change"
             )

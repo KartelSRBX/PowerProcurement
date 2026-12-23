@@ -272,7 +272,11 @@ def main() -> int:
     from app.config import get_settings
     from app.db import get_session
 
-    n = seed(next(get_session()), get_settings())
+    settings = get_settings()
+    if not settings.demo_data:
+        print("demo data is switched off")
+        return 0
+    n = seed(next(get_session()), settings)
     print(f"seeded {n} suppliers" if n else "already seeded")
     return 0
 

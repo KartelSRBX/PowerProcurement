@@ -95,8 +95,8 @@ def _deliveries(session: Session, today: date) -> dict:
 
 
 def _open_requests(session: Session) -> set[int]:
-    ordered = {po.request_id for po in session.scalars(select(PurchaseOrder))}
-    return ordered
+    in_force = select(PurchaseOrder.request_id).where(PurchaseOrder.delivery_status != "cancelled")
+    return set(session.scalars(in_force))
 
 
 def _offers(session: Session, settings: Settings, today: date, ordered: set[int]) -> dict:

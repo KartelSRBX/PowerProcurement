@@ -14,7 +14,7 @@ from app.assist.drafts import invoice_text, quote_text, rfq_text
 from app.assist.pool import augment_shortlist
 from app.company import pdf_missing, signature
 from app.config import Settings
-from app.currency import convert, to_eur
+from app.currency import CURRENCIES, convert, to_eur
 from app.intake.routing import rfq_message_id
 from app.intake.schemas import ParsedRequest
 from app.intake.service import sync_items
@@ -26,6 +26,7 @@ from app.models import (
     CustomerQuote,
     CustomerRequest,
     DeliveryEvent,
+    Letter,
     MarketPrice,
     Offer,
     OfferLine,
@@ -229,6 +230,29 @@ def release_draft(session: Session, row) -> None:
     session.commit()
 
 
+INTERRUPTED = "send.interrupted"
+LETTER_MODELS = {"rfq": Rfq, "letter": Letter, "quote": CustomerQuote}  # as in the approval queue's keys
+
+
+def recover_interrupted(session: Session) -> int:
+    """Run at start. A letter still in 'sending' was being sent when the program stopped, and nobody can
+    know from here whether it left. It goes back to the approval queue, which says so: a person looks in
+    the sent mail and decides."""
+    found = 0
+    for kind, model in LETTER_MODELS.items():
+        for row in session.scalars(select(model).where(model.status == "sending")):
+            row.status = "draft"
+            _audit(session, "system", None, INTERRUPTED, letter=f"{kind}:{row.id}")
+            found += 1
+    session.commit()
+    return found
+
+
+def interrupted_letters(session: Session) -> set[str]:
+    rows = session.scalars(select(AuditLog).where(AuditLog.action == INTERRUPTED))
+    return {r.payload["letter"] for r in rows}
+
+
 def send_claimed(session: Session, sender: MailSender, row, mail: OutboundMail) -> str:
     try:
         return sender.send(mail)
@@ -291,9 +315,40 @@ def clean_terms(
     }
 
 
-def term_flags(offer: Offer, today: date) -> list[str]:
+MAX_TOTAL = 1_000_000_000
+MAX_LEAD_DAYS = 3650
+
+
+def check_offer_numbers(total_price: float, lead_time_days: int) -> None:
+    if not 0 < total_price <= MAX_TOTAL:  # also refuses NaN
+        raise PipelineError("the total price must be above zero and below a billion")
+    if not 0 <= lead_time_days <= MAX_LEAD_DAYS:
+        raise PipelineError(f"the lead time must be from 0 to {MAX_LEAD_DAYS} days")
+
+
+def lines_flag(session: Session, offer: Offer) -> str | None:
+    """The prices per item against the offer's total, when every item has a price and a quantity."""
+    prices = {
+        ln.item_id: ln.unit_price
+        for ln in session.scalars(select(OfferLine).where(OfferLine.offer_id == offer.id))
+    }
+    items = items_of(session, offer.request_id)
+    if not items or any(i.id not in prices or not i.quantity for i in items):
+        return None
+    total = sum(prices[i.id] * i.quantity for i in items)
+    if abs(total - offer.total_price) <= max(0.05, 0.005 * total):
+        return None
+    return (
+        f"the item prices add up to {total:,.2f} {offer.currency}, the total says "
+        f"{offer.total_price:,.2f}: freight, a discount or a typing error"
+    )
+
+
+def term_flags(session: Session, offer: Offer, today: date) -> list[str]:
     """What a buyer should notice about an offer's terms before comparing it. Plain words, no scoring."""
     flags = []
+    if (sums := lines_flag(session, offer)) is not None:
+        flags.append(sums)
     if offer.valid_until is None:
         flags.append("no validity date: ask how long the price holds")
     elif offer.valid_until < today:
@@ -357,6 +412,7 @@ def add_offer(
     lines: list[dict] | None = None,
 ) -> Offer:
     convert(1, currency, "EUR", settings)  # validates the currency
+    check_offer_numbers(total_price, lead_time_days)
     terms = clean_terms(valid_until, incoterm, incoterm_place, payment_days)
     offer = Offer(
         request_id=request_id,
@@ -516,7 +572,7 @@ def score_request(
                 "incoterm": o.incoterm,
                 "incoterm_place": o.incoterm_place,
                 "payment_days": o.payment_days,
-                "term_flags": term_flags(o, today),
+                "term_flags": term_flags(session, o, today),
             }
         )
     return out
@@ -678,6 +734,10 @@ def record_outcome(
         raise PipelineError("an outcome can only be recorded for a quote that was sent")
     if kind == "counter" and price is None:
         raise PipelineError("a counter-offer needs the price the customer named")
+    if price is not None and not 0 < price <= MAX_TOTAL:
+        raise PipelineError("the price the customer named must be above zero")
+    if currency and currency not in CURRENCIES:
+        raise PipelineError(f"the currency must be one of {', '.join(CURRENCIES)}")
     outcome = Outcome(
         quote_id=quote_id,
         kind=kind,
@@ -717,7 +777,10 @@ def create_po(
     request_id: int,
     approved_by: str,
     second_by: str | None = None,
+    accept_expired: bool = False,
 ) -> PurchaseOrder:
+    """accept_expired: the person says the supplier confirmed that an expired offer still holds. It is
+    recorded with their name, so a second person's confirmation later does not ask for it again."""
     by = _need_person(approved_by)
     if second_by is not None and _need_person(second_by).casefold() == by.casefold():
         raise PipelineError("a different person has to confirm: the first approver cannot be the second")
@@ -733,10 +796,27 @@ def create_po(
         raise PipelineError(
             "the customer has not accepted: a purchase order is only created after their decision"
         )
-    if session.scalar(select(PurchaseOrder).where(PurchaseOrder.request_id == request_id)) is not None:
+    if active_order(session, request_id) is not None:
         raise PipelineError("a purchase order already exists for this request")
     offer = session.get(Offer, quote.offer_id)
     sup = session.get(Supplier, offer.supplier_id)
+    if sup.sanctioned:  # it may have been marked after the quote was made
+        raise PipelineError(f"{sup.name} is marked sanctioned: no order can be placed with this supplier")
+    if offer.valid_until is not None and offer.valid_until < date.today():
+        if accept_expired:
+            _audit(
+                session,
+                "human",
+                by,
+                "offer.expired_accepted",
+                offer_id=offer.id,
+                valid_until=offer.valid_until.isoformat(),
+            )
+        elif not _expired_accepted(session, offer):
+            raise PipelineError(
+                f"the supplier's offer expired on {offer.valid_until.isoformat()}: "
+                "ask the supplier whether the price still holds, then confirm that here"
+            )
     basis = cost_for(session, settings, offer, sup)
     cost_eur = basis.cost_eur
     agreed = outcome.price if outcome.price is not None else quote.price
@@ -800,6 +880,21 @@ def create_po(
     )
     session.commit()
     return po
+
+
+def active_order(session: Session, request_id: int) -> PurchaseOrder | None:
+    """The order in force on a request. A cancelled one stays on record and makes room for a new one."""
+    return session.scalar(
+        select(PurchaseOrder).where(
+            PurchaseOrder.request_id == request_id, PurchaseOrder.delivery_status != "cancelled"
+        )
+    )
+
+
+def _expired_accepted(session: Session, offer: Offer) -> bool:
+    rows = session.scalars(select(AuditLog).where(AuditLog.action == "offer.expired_accepted"))
+    until = offer.valid_until.isoformat()
+    return any(r.payload.get("offer_id") == offer.id and r.payload.get("valid_until") == until for r in rows)
 
 
 def order_risks(session: Session, settings: Settings, request_id: int) -> dict:
@@ -943,7 +1038,7 @@ def stage_of(session: Session, request_id: int) -> dict:
     q = lambda model: session.scalar(select(model).where(model.request_id == request_id).limit(1))  # noqa: E731
     rfqs = list(session.scalars(select(Rfq).where(Rfq.request_id == request_id)))
     quotes = list(session.scalars(select(CustomerQuote).where(CustomerQuote.request_id == request_id)))
-    po = q(PurchaseOrder)
+    po = active_order(session, request_id)
     if req.status != "confirmed":
         stage, nxt = "intake", "a person confirms the parsed request"
     elif po is not None:

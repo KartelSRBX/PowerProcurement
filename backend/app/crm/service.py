@@ -1,6 +1,7 @@
 """Read models and small writes behind the CRM windows: mail feed, message analytics, supplier
 storage, article matching and quote preview. Pure bookkeeping; no AI and nothing is sent here."""
 
+import re
 import statistics
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
@@ -28,7 +29,7 @@ from app.models import (
     Rfq,
     Supplier,
 )
-from app.pipeline.service import PipelineError, get_request, items_of
+from app.pipeline.service import PipelineError, get_request, interrupted_letters, items_of
 from app.pricing.offer_cost import cost_for
 from app.suppliers import duplicates, profile
 from app.suppliers.performance import performance
@@ -673,8 +674,62 @@ _ALIASES = {
 }
 
 
-def _number(text: str) -> float:
-    return float(text.strip().replace(" ", "").replace(",", "."))
+_GROUPED = re.compile(r"[+-]?\d{1,3}(?:([.,])\d{3})(?:\1\d{3})*")
+
+
+def _own_decimal(text: str) -> str | None:
+    """The decimal sign one number shows by itself: "1.234,50" and "12,5" show a comma. "12.500" shows
+    nothing: it is twelve and a half in one country and twelve thousand five hundred in the other."""
+    signs = [c for c in text if c in ".,"]
+    if not signs:
+        return None
+    if len(set(signs)) == 2:
+        return signs[-1]
+    if len(signs) > 1:  # a sign that repeats separates thousands
+        return "," if signs[0] == "." else "."
+    head, tail = text.split(signs[0])
+    return (
+        signs[0] if len(tail) != 3 or head.lstrip("+-") in ("", "0") or len(head.lstrip("+-")) > 3 else None
+    )
+
+
+def _file_decimal(values: list[str]) -> str | None:
+    """The decimal sign the whole column uses, when at least one number shows it and none disagrees."""
+    shown = {d for v in values if (d := _own_decimal(_compact(v)))}
+    return shown.pop() if len(shown) == 1 else None
+
+
+def _compact(text: str) -> str:
+    return re.sub(r"[\s\u00a0\u202f']", "", text)
+
+
+def _number(text: str, decimal: str | None = None) -> float:
+    """A price from a file, with a comma or a point as the decimal sign. decimal: what the rest of the
+    column uses, for a number that can be read two ways."""
+    raw = _compact(text)
+    sign = _own_decimal(raw) or decimal
+    if sign is None:
+        if "." in raw or "," in raw:
+            raise AmbiguousNumber(text)
+        return float(raw)
+    thousands = "," if sign == "." else "."
+    whole, _, rest = raw.partition(sign)
+    if thousands in rest or (thousands in whole and not _GROUPED.fullmatch(whole)):
+        raise ValueError(text)
+    return float(whole.replace(thousands, "") + "." + (rest or "0"))
+
+
+def _whole(text: str) -> int:
+    """A count or a number of days. "1.000" is a thousand here: nobody writes a count with decimals."""
+    raw = _compact(text)
+    value = float(re.sub(r"[.,]", "", raw)) if _GROUPED.fullmatch(raw) else _number(raw)
+    if value != int(value):
+        raise ValueError(text)
+    return int(value)
+
+
+class AmbiguousNumber(ValueError):
+    pass
 
 
 def _cell_reader(raw: list[str], index: dict[str, int]):
@@ -715,11 +770,11 @@ def parse_price_csv(text: str, today: date | None = None) -> list[dict]:
     if missing:
         raise ValueError(f"missing columns: {', '.join(missing)} (found: {', '.join(header)})")
     rows: list[dict] = []
-    for line, raw in enumerate(reader, start=2):
-        if not any(c.strip() for c in raw):
-            continue
-        if len(rows) >= MAX_IMPORT_ROWS:
-            raise ValueError(f"more than {MAX_IMPORT_ROWS} rows")
+    table = [(line, raw) for line, raw in enumerate(reader, start=2) if any(c.strip() for c in raw)]
+    if len(table) > MAX_IMPORT_ROWS:
+        raise ValueError(f"more than {MAX_IMPORT_ROWS} rows")
+    decimal = _file_decimal([_cell_reader(raw, index)("unit_price") for _, raw in table])
+    for line, raw in table:
         cell = _cell_reader(raw, index)
         errors: list[str] = []
         data: dict = {"keyword": cell("keyword").lower(), "description": cell("description")}
@@ -728,22 +783,26 @@ def parse_price_csv(text: str, today: date | None = None) -> list[dict]:
         if not data["description"]:
             errors.append("description is empty")
         try:
-            data["unit_price"] = _number(cell("unit_price"))
-            if data["unit_price"] <= 0:
+            data["unit_price"] = _number(cell("unit_price"), decimal)
+            if not 0 < data["unit_price"] < float("inf"):
                 errors.append("price must be positive")
+        except AmbiguousNumber:
+            errors.append(
+                f"price can be read two ways: {cell('unit_price')!r}; write it without a thousands separator"
+            )
         except ValueError:
             errors.append(f"price is not a number: {cell('unit_price')!r}")
         data["currency"] = cell("currency").upper()
         if data["currency"] not in ("RSD", "EUR", "USD"):
             errors.append(f"currency must be RSD, EUR or USD, got {cell('currency')!r}")
         try:
-            data["moq"] = int(_number(cell("moq"))) if cell("moq") else 1
+            data["moq"] = _whole(cell("moq")) if cell("moq") else 1
             if data["moq"] < 1:
                 errors.append("MOQ must be at least 1")
         except ValueError:
             errors.append(f"MOQ is not a number: {cell('moq')!r}")
         try:
-            data["lead_time_days"] = int(_number(cell("lead_time_days")))
+            data["lead_time_days"] = _whole(cell("lead_time_days"))
             if data["lead_time_days"] < 0:
                 errors.append("lead time cannot be negative")
         except ValueError:
@@ -836,6 +895,7 @@ def approvals(session: Session, settings: Settings, status: str = "pending", lim
     want = ("draft",) if pending else ("sent", "rejected")
     suppliers = {s.id: s for s in session.scalars(select(Supplier))}
     with_pdf = set(session.scalars(select(QuoteFile.quote_id)))
+    interrupted = interrupted_letters(session) if pending else set()
     items: list[dict] = []
     for r in session.scalars(select(Rfq).where(Rfq.status.in_(want))):
         sup = suppliers[r.supplier_id]
@@ -910,5 +970,10 @@ def approvals(session: Session, settings: Settings, status: str = "pending", lim
                 },
             }
         )
+    for i in items:
+        if i["key"] in interrupted:
+            i["warnings"].append(
+                "the program stopped while sending this: check the sent mail before approving again"
+            )
     items.sort(key=lambda i: i["at"] or "", reverse=True)
     return items[:limit]

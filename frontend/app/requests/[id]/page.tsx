@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dateLocale, tb, tr, trn } from "../../lib/i18n";
 import { api, eur, dec } from "../../lib/api";
-import { MailTo } from "../../lib/mail";
+import { MailTo, useDemo } from "../../lib/mail";
 import { usePerson } from "../../lib/person";
 import { AiOff, aiTag, useAi } from "../../lib/ai";
 import { TasksPanel } from "./Tasks";
@@ -28,6 +28,8 @@ export default function RequestPage() {
   const [ranked, setRanked] = useState<any[]>([]);
   const [markup, setMarkup] = useState(15);
   const [cur, setCur] = useState("EUR");
+  const demo = useDemo();
+  const [stillHolds, setStillHolds] = useState(false);
   const ai = useAi();
 
   const refresh = useCallback(async () => {
@@ -53,6 +55,9 @@ export default function RequestPage() {
   if (!d.pipeline) return <p>{err || tr("Loading...")}</p>;
   const lastQuote = d.quotes.at(-1);
   const sentQuote = [...d.quotes].reverse().find((q: any) => q.status === "sent");
+  const inForce = d.orders.some((o: any) => o.delivery_status !== "cancelled");
+  const until: string | null = d.offers.find((o: any) => o.id === sentQuote?.offer_id)?.valid_until ?? null;
+  const expired = !inForce && until && until < new Date().toLocaleDateString("sv") ? until : null; // sv writes YYYY-MM-DD
 
   return (
     <>
@@ -89,7 +94,7 @@ export default function RequestPage() {
 
       <section><h2>{tr("Step 5 · Offers and scoring")}</h2>
         <ReplyPanel {...ctx} />
-        <div className="row"><button onClick={() => act(() => post(`/requests/${id}/offers/simulate`))}>{tr("Simulate supplier answers (demo only)")}</button>
+        <div className="row">{demo && <button onClick={() => act(() => post(`/requests/${id}/offers/simulate`))}>{tr("Simulate supplier answers (demo only)")}</button>}
           <span className="muted">{trn("{0} offer(s)", d.offers.length)}</span></div>
         <div className="row">{Object.keys(w).map((k) => <label key={k}>{tb(k.replace("_", " "))} {(w as any)[k]}
           <input type="range" min={0} max={100} value={(w as any)[k]} onChange={(e) => setW({ ...w, [k]: Number(e.target.value) })} /></label>)}
@@ -119,7 +124,7 @@ export default function RequestPage() {
               <button disabled={!who} onClick={() => act(() => post(`/quotes/${q.id}/decision`, { approve: false, decided_by: who }))}>{tr("Reject")}</button><QuotePdfLink q={q} /></div></> : q.status === "sent" && q.has_pdf ? <QuotePdfLink q={q} /> : null}
         </div>)}
         {sentQuote && <div className="row"><b>{tr("Customer answer:")}</b>
-          {["accepted", "rejected", "silence"].map((k) => <button key={k} disabled={!who} onClick={() => act(() => post(`/quotes/${sentQuote.id}/outcome`, { kind: k, confirmed_by: who }))}>{k}</button>)}
+          {["accepted", "rejected", "silence"].map((k) => <button key={k} disabled={!who} onClick={() => act(() => post(`/quotes/${sentQuote.id}/outcome`, { kind: k, confirmed_by: who }))}>{tb(k)}</button>)}
           <button disabled={!who} onClick={() => { const p = Number(prompt(tr("Price named by the customer ({0})", sentQuote.currency))); if (p) act(() => post(`/quotes/${sentQuote.id}/outcome`, { kind: "counter", price: p, confirmed_by: who })); }}>{tr("counter-offer")}</button></div>}
         {sentQuote && <CustomerReply {...ctx} quote={sentQuote} />}
         {d.outcomes.map((o: any) => <div key={o.id} className="muted">{trn("Outcome: {0}{1} (confirmed by {2})", tb(o.kind), o.price ? ` ${tr("at {0} {1}", o.price, o.currency)}` : "", o.confirmed_by)}</div>)}
@@ -127,8 +132,10 @@ export default function RequestPage() {
 
       <section><h2>{tr("Step 8 · Purchase order and invoice request")}</h2>
         <p className="muted">{tr("Only possible after the customer accepted. The budget check must pass.")}</p>
-        <button className="primary" disabled={!who || !lastQuote} onClick={() => act(() => post(`/requests/${id}/orders`, { approved_by: who }))}>{tr("Approve purchase order")}</button>
-        {!d.orders.length && <SecondPerson id={id} who={who} act={act} post={post} data={d} />}
+        {expired && <label className="warn-note" style={{ display: "block" }}><input type="checkbox" checked={stillHolds} onChange={(e) => setStillHolds(e.target.checked)} />{" "}
+          {trn("The supplier's offer expired on {0}. I asked, and the price still holds.", expired)}</label>}
+        <button className="primary" disabled={!who || !lastQuote || inForce || (!!expired && !stillHolds)} onClick={() => act(() => post(`/requests/${id}/orders`, { approved_by: who, accept_expired: !!expired && stillHolds }))}>{tr("Approve purchase order")}</button>
+        {!inForce && <SecondPerson id={id} who={who} act={act} post={post} data={d} />}
         {d.orders.map((o: any) => <div className="letter" key={o.id}>
           <div className="row"><b>{trn("PO #{0}", o.id)}</b><span className="tag">{trn("cost {0} EUR", eur(o.total_eur))}</span>{o.second_by && <span className="tag ok">{trn("confirmed by {0}", o.second_by)}</span>}<span className="tag">{tr("budget checks:")}{" "}{o.budget_checks.within_po_limit && o.budget_checks.not_below_cost ? tr("passed") : tr("failed")}</span></div>
           {o.invoice_requested_by ? <span className="muted">{trn("Invoice requested by {0}", o.invoice_requested_by)}</span>

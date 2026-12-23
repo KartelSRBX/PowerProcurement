@@ -90,7 +90,7 @@ def compare_offers(session: Session, settings: Settings, request_id: int, today:
                 "comparable": not blockers,
                 "not_comparable": blockers,
                 "notes": notes,
-                "term_flags": term_flags(o, today),
+                "term_flags": term_flags(session, o, today),
             }
         )
 

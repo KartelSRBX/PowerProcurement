@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { tb, tr, trn } from "../lib/i18n";
 import { api, eur, dec } from "../lib/api";
-import { MailTo } from "../lib/mail";
+import { MailTo, useDemo } from "../lib/mail";
 import { usePerson } from "../lib/person";
 
 function Inner() {
@@ -13,6 +13,7 @@ function Inner() {
   const who = person.trim();
   const params = useSearchParams();
   const [reqs, setReqs] = useState<any[]>([]);
+  const demo = useDemo();
   const [rid, setRid] = useState(params.get("request") ?? "");
   const [d, setD] = useState<any>(null);
   const [ranked, setRanked] = useState<any[]>([]);
@@ -67,7 +68,7 @@ function Inner() {
             <h2>{tr("1 · Supplier offers")}</h2>
             <table><tbody>{d.items.map((i: any) => <tr key={i.id}><td className="num">{i.quantity ?? "?"} ×</td><td>{i.description}</td></tr>)}</tbody></table>
             <div className="row">
-              <button onClick={() => act(() => post(`/requests/${rid}/offers/simulate`))}>{tr("Simulate supplier answers (demo)")}</button>
+              {demo && <button onClick={() => act(() => post(`/requests/${rid}/offers/simulate`))}>{tr("Simulate supplier answers (demo)")}</button>}
               <button className="primary" disabled={d.offers.length === 0} onClick={() => act(async () => setRanked((await post(`/requests/${rid}/score`)) as any[]))}>{tr("Score")}</button>
               <span className="muted">{trn("offers: {0}. Supplier letters are prepared on the request page.", d.offers.length)}</span>
             </div>

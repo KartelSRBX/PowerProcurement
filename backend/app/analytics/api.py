@@ -5,6 +5,7 @@ from app.analytics import abcxyz, pricing
 from app.analytics.synthetic import load_synthetic
 from app.config import Settings, get_settings
 from app.db import get_session
+from app.pipeline.api import demo_only
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -32,7 +33,7 @@ def markup_suggestion(
     return pricing.suggestion(rows, customer or None, category or None)
 
 
-@router.post("/demo-history")
+@router.post("/demo-history", dependencies=[Depends(demo_only)])
 def demo_history(session: Session = Depends(get_session)):
     return {"added": load_synthetic(session)}
 

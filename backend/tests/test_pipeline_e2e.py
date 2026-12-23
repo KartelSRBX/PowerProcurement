@@ -1,6 +1,8 @@
 """Walks one request from confirmed to purchase order through the HTTP API, with synthetic data,
 no AI, and SMTP replaced by a recorder. This is the skeleton's acceptance test."""
 
+from datetime import date, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -14,7 +16,7 @@ from app.models import AuditLog, PriceEvent
 from app.seed import seed
 
 SETTINGS = Settings(_env_file=None, smtp_host="mailpit")
-FUTURE = "2027-06-01"
+FUTURE = (date.today() + timedelta(days=160)).isoformat()
 
 
 @pytest.fixture

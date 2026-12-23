@@ -8,12 +8,14 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     LargeBinary,
     String,
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -324,9 +326,19 @@ class Outcome(Base):
 
 class PurchaseOrder(Base):
     __tablename__ = "purchase_orders"
+    __table_args__ = (
+        # One order in force per request; a cancelled one stays on record.
+        Index(
+            "uq_purchase_orders_active_request",
+            "request_id",
+            unique=True,
+            postgresql_where=text("delivery_status <> 'cancelled'"),
+            sqlite_where=text("delivery_status <> 'cancelled'"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    request_id: Mapped[int] = mapped_column(ForeignKey("customer_requests.id"), nullable=False, unique=True)
+    request_id: Mapped[int] = mapped_column(ForeignKey("customer_requests.id"), nullable=False)
     offer_id: Mapped[int] = mapped_column(ForeignKey("offers.id"), nullable=False)
     supplier_id: Mapped[int] = mapped_column(ForeignKey("suppliers.id"), nullable=False)
     total_eur: Mapped[float] = mapped_column(Float, nullable=False)

@@ -1,6 +1,7 @@
 """Sign-in: users with scrypt-hashed passwords, sessions, a lock after repeated failures, and a switch that
 makes every request need a signed-in user, whose name is the only one any action can be recorded under."""
 
+import json
 from datetime import timedelta
 
 import pytest
@@ -133,6 +134,28 @@ def test_form_bodies_are_refused_while_sign_in_is_on(c):
     _first(c)
     _on(c)
     r = c.post("/mail/1/attach", data={"by": "Somebody Else"}, files={"f": ("a.txt", b"x")})
+    assert r.status_code == 415
+
+
+@pytest.mark.parametrize(
+    "kind", ["Application/JSON", "APPLICATION/JSON; charset=utf-8", "application/merge-patch+json"]
+)
+def test_the_name_in_a_body_is_checked_however_its_type_is_written(c, kind):
+    _first(c)
+    rid = new_request(c)
+    _on(c)
+    body = json.dumps({"changed_by": "Somebody Else", "urgent": True})
+    r = c.put(f"/requests/{rid}/urgency", content=body, headers={"content-type": kind})
+    assert r.status_code == 403
+
+
+@pytest.mark.parametrize("kind", ["text/plain; x=json", "text/json", ""])
+def test_a_body_of_another_type_does_not_go_through(c, kind):
+    _first(c)
+    rid = new_request(c)
+    _on(c)
+    body = json.dumps({"changed_by": "Somebody Else", "urgent": True})
+    r = c.put(f"/requests/{rid}/urgency", content=body, headers={"content-type": kind})
     assert r.status_code == 415
 
 

@@ -16,6 +16,7 @@ from app.duty.api import router as duty_router
 from app.intake.api import router as requests_router
 from app.legal.api import router as legal_router
 from app.pipeline.api import router as pipeline_router
+from app.pipeline.service import recover_interrupted
 from app.pricing.api import router as pricing_router
 from app.runtime import fx, store
 from app.runtime.api import router as settings_router
@@ -30,6 +31,7 @@ async def lifespan(_: FastAPI):
         session = next(get_session())
         try:
             store.apply(session)
+            recover_interrupted(session)
         finally:
             session.close()
     except Exception:  # noqa: BLE001 - the database may still be migrating; defaults apply meanwhile
@@ -63,7 +65,7 @@ def health() -> dict[str, str]:
 
 
 @app.get("/health/ready")
-def ready(session: Session = Depends(get_session)) -> dict[str, str]:
+def ready(session: Session = Depends(get_session)) -> dict[str, str | bool]:
     """Readiness: the database answers, and which safety-relevant modes are active."""
     try:
         session.execute(text("SELECT 1"))
@@ -74,4 +76,5 @@ def ready(session: Session = Depends(get_session)) -> dict[str, str]:
         "status": "ok",
         "ai_provider": s.ai_provider,
         "mail_mode": "real" if s.mail_real_send_enabled else "demo (Mailpit)",
+        "demo_data": s.demo_data,
     }

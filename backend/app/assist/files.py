@@ -3,6 +3,7 @@ The text goes through the same reading step as a pasted answer, and a person sti
 
 import csv
 import io
+from decimal import Decimal
 from pathlib import PurePath
 
 from app.pipeline.service import PipelineError
@@ -59,7 +60,8 @@ def _cell(v: object) -> str:
     if v is None:
         return ""
     if isinstance(v, float):
-        return f"{v:.6g}" if abs(v) < 1e15 else str(v)
+        # Every digit a price has, never as 1.23e+06; 15 digits drop the noise of binary fractions.
+        return format(Decimal(f"{v:.15g}"), "f")
     return str(v).strip()
 
 

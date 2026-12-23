@@ -1277,4 +1277,9 @@ export const SR_UI: Record<string, string> = {
   "over the limit: {0}": "preko paketa: {0}",
   "One document is one email, supplier answer, customer answer or contract that the AI read. Letters and explanations it wrote are not documents ({0} this month). Above the limit the AI keeps working and the extra documents are settled separately. Tokens this month: {1} in, {2} out.": "Jedan dokument je jedan mejl, odgovor dobavljača, odgovor kupca ili ugovor koji je AI pročitao. Pisma i objašnjenja koja je napisao nisu dokumenti (ovog meseca: {0}). Preko ograničenja AI nastavlja da radi, a dodatni dokumenti se obračunavaju posebno. Tokeni ovog meseca: {1} ulaz, {2} izlaz.",
   "Included per month": "Uključeno mesečno",
+  "The supplier's offer expired on {0}. I asked, and the price still holds.": "Ponuda dobavljača je istekla {0}. Pitali smo, cena i dalje važi.",
+  "No emails yet. Connect the mailbox (see Settings) or create a request on the “Requests” tab.": "Još nema mejlova. Povežite poštansko sanduče (vidi Podešavanja) ili napravite upit na kartici „Upiti”.",
+  "Create the administrator": "Napravite administratora",
+  "Nobody has an account here yet. Choose your name and a password of at least 10 characters; you add the others in Settings.": "Ovde još niko nema nalog. Unesite svoje ime i lozinku od najmanje 10 znakova; ostale dodajete u Podešavanjima.",
+  "Create and sign in": "Napravi i prijavi se",
 };

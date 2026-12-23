@@ -34,6 +34,7 @@ from app.pipeline.service import (
     _lines,
     _need_person,
     _ref,
+    active_order,
     claim_draft,
     get_request,
     items_of,
@@ -57,7 +58,7 @@ def candidates(
     """Suppliers that need a follow-up now, each with the list of things to ask for."""
     days = settings.followup_after_days if silent_days is None else silent_days
     now = datetime.now(UTC)
-    if session.scalar(select(PurchaseOrder.id).where(PurchaseOrder.request_id == request_id).limit(1)):
+    if active_order(session, request_id):
         return []  # the order is placed: no more chasing for quotations
     suppliers = {s.id: s for s in session.scalars(select(Supplier))}
     sent: dict[int, Rfq] = {}

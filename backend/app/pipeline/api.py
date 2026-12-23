@@ -54,6 +54,12 @@ def guarded(fn, *args, **kwargs):
         raise HTTPException(422, str(exc)) from exc
 
 
+def demo_only(settings: Settings = Depends(get_settings)) -> None:
+    """For the routes that make up data: they do not exist for a company's own installation."""
+    if not settings.demo_data:
+        raise HTTPException(403, "demo data is switched off in this installation")
+
+
 def _dump(row, *skip: str) -> dict:
     return {c.name: getattr(row, c.name) for c in row.__table__.columns if c.name not in skip}
 
@@ -105,7 +111,7 @@ class OfferIn(BaseModel):
     incoterm: str | None = None
     incoterm_place: str | None = None
     payment_days: int | None = None
-    lines: list[LineIn] | None = None
+    lines: list[LineIn] | None = Field(default=None, max_length=1000)
 
 
 class WeightsIn(BaseModel):
@@ -133,6 +139,10 @@ class OutcomeIn(BaseModel):
 
 class ApprovalIn(BaseModel):
     approved_by: str
+
+
+class OrderIn(ApprovalIn):
+    accept_expired: bool = False  # the supplier confirmed that the expired offer still holds
 
 
 class InvoiceIn(BaseModel):
@@ -290,7 +300,7 @@ def add_offer(
     return _dump(guarded(svc.add_offer, session, settings, request_id, **body.model_dump()))
 
 
-@router.post("/requests/{request_id}/offers/simulate")
+@router.post("/requests/{request_id}/offers/simulate", dependencies=[Depends(demo_only)])
 def simulate(
     request_id: int, session: Session = Depends(get_session), settings: Settings = Depends(get_settings)
 ):
@@ -434,14 +444,16 @@ def outcome(quote_id: int, body: OutcomeIn, session: Session = Depends(get_sessi
 @router.post("/requests/{request_id}/orders")
 def order(
     request_id: int,
-    body: ApprovalIn,
+    body: OrderIn,
     session: Session = Depends(get_session),
     settings: Settings = Depends(get_settings),
     sender: MailSender = Depends(get_sender),
 ):
     def attempt():
         try:
-            return svc.create_po(session, sender, settings, request_id, body.approved_by)
+            return svc.create_po(
+                session, sender, settings, request_id, body.approved_by, accept_expired=body.accept_expired
+            )
         except svc.SecondPersonNeeded as exc:
             return exc
 

@@ -9,7 +9,7 @@ from app.assist import review
 from app.config import Settings, get_settings
 from app.crm import service as svc
 from app.db import get_session
-from app.pipeline.api import guarded
+from app.pipeline.api import demo_only, guarded
 from app.suppliers import articles as articles_notes
 from app.suppliers import bank, compliance, duplicates, profile
 
@@ -56,7 +56,7 @@ def not_supplier(email_id: int, body: ByIn, session: Session = Depends(get_sessi
     return {"id": row.id, "route": row.route}
 
 
-@router.post("/mail/demo-load")
+@router.post("/mail/demo-load", dependencies=[Depends(demo_only)])
 def demo_load(session: Session = Depends(get_session)):
     return {"added": svc.load_demo_inbox(session)}
 

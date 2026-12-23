@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { tb, tr, trn } from "../lib/i18n";
 import { api, fmtDate } from "../lib/api";
 import { usePerson } from "../lib/person";
+import { useDemo } from "../lib/mail";
 
 const STATUS: Record<string, [string, string]> = {
   unparsed: ["unparsed", "warn"], needs_review: ["needs review", "warn"], parsed: ["parsed by AI", "acc"],
@@ -141,6 +142,7 @@ export default function MailPage() {
   const counts = useMemo(() => ({ all: all.length, in: all.filter((m) => m.direction === "in").length, out: all.filter((m) => m.direction === "out").length }), [all]);
   const cur = rows.find((m) => m.key === sel) ?? null;
 
+  const isDemo = useDemo();
   async function demo() { await api("/mail/demo-load", { method: "POST", json: {} }); load(); }
   const [aiOn, setAiOn] = useState(false);
   const [parseNote, setParseNote] = useState("");
@@ -163,7 +165,7 @@ export default function MailPage() {
             <div key={k} className={`folder ${folder === k ? "active" : ""}`} onClick={() => setFolder(k)}><span>{l}</span><span className="muted">{counts[k]}</span></div>
           ))}
           <div className="muted" style={{ marginTop: "1rem" }}>{tr("Outgoing emails are created only after a person approves.")}</div>
-          <button style={{ marginTop: ".8rem", width: "100%" }} onClick={demo}>{tr("Load 16 demo emails")}</button>
+          {isDemo && <button style={{ marginTop: ".8rem", width: "100%" }} onClick={demo}>{tr("Load 16 demo emails")}</button>}
           <button style={{ marginTop: ".5rem", width: "100%" }} onClick={parseAll} disabled={!aiOn} title={aiOn ? "" : tr("Add an API key in Settings")}>{tr("Parse all with AI")}</button>
           {!aiOn && <div className="muted" style={{ marginTop: ".3rem" }}><Link href="/settings">{tr("Add a key")}</Link>{" "}{tr("to read the whole inbox at once.")}</div>}
           {parseNote && <div className="muted" style={{ marginTop: ".3rem" }}>{parseNote}</div>}
@@ -178,7 +180,7 @@ export default function MailPage() {
               <div className="row" style={{ margin: ".2rem 0 0" }}>{tag(m.status)}<span className="muted">{fmtDate(m.at)}</span></div>
             </div>
           ))}
-          {rows.length === 0 && <div className="pane-b muted">{tr("No emails. Click “Load 16 demo emails” or create a request on the “Requests” tab.")}</div>}
+          {rows.length === 0 && <div className="pane-b muted">{isDemo ? tr("No emails. Click “Load 16 demo emails” or create a request on the “Requests” tab.") : tr("No emails yet. Connect the mailbox (see Settings) or create a request on the “Requests” tab.")}</div>}
         </div>
 
         <div className="pane">

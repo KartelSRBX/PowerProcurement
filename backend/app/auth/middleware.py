@@ -76,6 +76,12 @@ def _denied(app, who: str, method: str, path: str, why: str) -> None:
         close()
 
 
+def _is_json(content_type: str) -> bool:
+    """Media types are not case sensitive: Application/JSON is JSON too."""
+    kind = content_type.split(";")[0].strip().lower()
+    return kind == "application/json" or (kind.startswith("application/") and kind.endswith("+json"))
+
+
 def _foreign_names(fields: dict, name: str) -> list[str]:
     return [
         str(v)
@@ -114,18 +120,17 @@ class AuthMiddleware:
         if method in ("POST", "PUT", "PATCH", "DELETE"):
             raw = await _body(receive)
             receive = _replay(raw)
-            ctype = request.headers.get("content-type", "")
-            if "json" in ctype and raw:
+            if raw and not _is_json(request.headers.get("content-type", "")):
+                # The names in a body of any other type would go unchecked, so it does not go through.
+                msg = "send JSON: other bodies are not accepted while sign-in is on"
+                return await JSONResponse({"detail": msg}, status_code=415)(scope, receive, send)
+            if raw:
                 try:
                     data = json.loads(raw)
                 except ValueError:
                     data = None
                 if isinstance(data, dict):
                     fields.update(data)
-            elif "multipart/form-data" in ctype or "x-www-form-urlencoded" in ctype:
-                # No route reads forms today. Refuse them rather than let a name in one go unchecked.
-                msg = "send JSON: form bodies are not accepted while sign-in is on"
-                return await JSONResponse({"detail": msg}, status_code=415)(scope, receive, send)
         wrong = _foreign_names(fields, user["name"])
         if wrong:
             await run_in_threadpool(_denied, app, user["name"], method, path, f"acting as {wrong[0]!r}")

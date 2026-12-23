@@ -18,7 +18,7 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports:
-      - "8025:8025" # web UI: every outgoing demo email lands here
+      - "127.0.0.1:8025:8025" # web UI: every outgoing demo email lands here
     # SMTP on 1025 stays inside the compose network on purpose
 
   backend:
@@ -45,6 +45,9 @@ services:
       IMAP_PASSWORD: ${IMAP_PASSWORD:-}
       IMAP_FOLDER: ${IMAP_FOLDER:-INBOX}
       IMAP_SSL: ${IMAP_SSL:-true}
+      DEMO_DATA: ${DEMO_DATA:-true}
+      AUTH_ENABLED: ${AUTH_ENABLED:-0}
+      AUTH_FORCE_OFF: ${AUTH_FORCE_OFF:-false}
       APP_SECRET_KEY: ${APP_SECRET_KEY:-}
       FX_SOURCE: ${FX_SOURCE:-manual}
     volumes:
@@ -60,7 +63,7 @@ services:
       timeout: 5s
       retries: 30
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000" # only this machine; the panel reaches it inside the compose network
 
   frontend:
     build: ./frontend
@@ -75,7 +78,7 @@ services:
       timeout: 5s
       retries: 30
     ports:
-      - "3000:3000"
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
 
 volumes:
   pgdata:

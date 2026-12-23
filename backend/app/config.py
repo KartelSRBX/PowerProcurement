@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     ai_confidence_threshold: float = Field(default=0.75, ge=0, le=1)
     anthropic_api_key: str = ""
 
+    # The demo: invented suppliers in an empty database, the demo inbox, simulated answers and history.
+    # Off in a client's installation, where only the company's own data belongs.
+    demo_data: bool = True
+
     # Where the app keeps its own files (the key that encrypts secrets entered in the Settings tab).
     data_dir: str = "data"
     # Optional Fernet key for those secrets; if empty, one is generated in data_dir on first use.

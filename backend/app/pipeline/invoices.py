@@ -218,6 +218,7 @@ def save(
         raise ValueError("the invoice number is required")
     if len(currency) != 3 or not currency.isalpha():
         raise ValueError("currency must be a 3-letter code")
+    to_eur(1, currency, settings)  # a currency without a rate is refused before anything is saved
     if total_net <= 0:
         raise ValueError("the invoice total must be above zero")
     if vat_amount is not None and vat_amount < 0:

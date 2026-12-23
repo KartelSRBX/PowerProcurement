@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { tb, tr, trn } from "../lib/i18n";
 import { api, dec } from "../lib/api";
+import { useDemo } from "../lib/mail";
 import Narrative from "../components/Narrative";
 
 const pct = (x: number | null | undefined, d = 0) => (x == null ? "–" : `${dec(x * 100, d)}%`);
@@ -30,6 +31,7 @@ function Chart({ data, field, suggested, max, label }: { data: any[]; field: "wi
 }
 
 export default function Pricing() {
+  const demo = useDemo();
   const [d, setD] = useState<any>(null);
   const [customer, setCustomer] = useState("");
   const [category, setCategory] = useState("");
@@ -57,7 +59,7 @@ export default function Pricing() {
       <div className="row">
         <select value={customer} onChange={(e) => setCustomer(e.target.value)}><option value="">{tr("all customers")}</option>{d.by_customer.map((c: any) => <option key={c.customer}>{c.customer}</option>)}</select>
         <select value={category} onChange={(e) => setCategory(e.target.value)}><option value="">{tr("all categories")}</option>{d.by_category.map((c: any) => <option key={c.category}>{tb(c.category)}</option>)}</select>
-        <button onClick={async () => { await api("/analytics/demo-history", { method: "POST", json: {} }); load(); }}>{tr("Load synthetic history")}</button>
+        {demo && <button onClick={async () => { await api("/analytics/demo-history", { method: "POST", json: {} }); load(); }}>{tr("Load synthetic history")}</button>}
         <span className="muted">{tr("sources:")}{" "}{empty ? tr("none yet") : Object.entries(d.sources).map(([k, v]) => `${k} ${v}`).map((x: string) => tb(x)).join(", ")}</span>
       </div>
       {!empty && <Narrative topic="pricing" customer={customer} category={category} />}

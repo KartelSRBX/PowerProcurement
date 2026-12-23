@@ -1,0 +1,24 @@
+# A company's own installation, on top of the demo file:
+#   docker compose -f docker-compose.yml -f docker-compose.client.yml up -d --build
+# It refuses to start without a database password in .env, puts no demo data into the database, asks everyone to
+# sign in, and restarts by itself. Letters still go to the demo inbox until real sending is set up in .env.
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env, letters and digits only}
+    restart: unless-stopped
+
+  mailpit:
+    restart: unless-stopped
+
+  backend:
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-powerprocurement}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-powerprocurement}
+      DEMO_DATA: "false"
+      AUTH_ENABLED: "1"
+    restart: unless-stopped
+
+  frontend:
+    # Only this machine by default. In an office, put a reverse proxy with HTTPS in front of it, or set
+    # APP_BIND=0.0.0.0 in .env on a network you trust: without HTTPS passwords travel unencrypted.
+    restart: unless-stopped

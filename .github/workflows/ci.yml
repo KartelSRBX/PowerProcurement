@@ -55,5 +55,14 @@ jobs:
       - run: docker compose up -d --build --wait --wait-timeout 180
       - run: curl -fsS http://localhost:8000/health/ready
       - run: curl -fsS http://localhost:3000 | grep -q "PowerProcurement"
+      - name: a company's own installation starts closed and empty
+        run: |
+          docker compose down -v
+          export POSTGRES_PASSWORD=ci0nly
+          C="docker compose -f docker-compose.yml -f docker-compose.client.yml"
+          $C up -d --wait --wait-timeout 180
+          curl -fsS http://localhost:8000/health/ready | grep -q '"demo_data":false'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/suppliers)" = 401
+          test "$($C exec -T db psql -U powerprocurement -At -c 'select count(*) from suppliers')" = 0
       - if: failure()
         run: docker compose logs
