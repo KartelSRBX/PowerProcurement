@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, fmtDate } from "../lib/api";
 import { usePerson } from "../lib/person";
+import { CompanyPanel, MailPanel } from "./Company";
 import { Duties } from "./Duties";
 import { UsersPanel } from "./Users";
 
@@ -106,6 +107,9 @@ export default function Settings() {
       {err && <div className="err">{err}</div>}
       {note && <div className={note.ok ? "ok-note" : "err"}>{note.text}</div>}
       {!named && <div className="muted">Enter your name at the top: every change here is recorded with it.</div>}
+
+      <CompanyPanel d={d} person={person} run={run} saved={(s, text) => { setD(s); setNote({ ok: true, text }); }} />
+      <MailPanel d={d} person={person} />
 
       <section>
         <h2>AI (Anthropic Claude)</h2>

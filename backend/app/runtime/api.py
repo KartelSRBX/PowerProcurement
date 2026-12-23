@@ -2,8 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.company import pdf_missing, valid_pib
 from app.config import Settings, get_settings
 from app.db import get_session
+from app.mail.sender import MailSender, OutboundMail, SendFailed, SendRefused, address_of, config_problem
+from app.models import AuditLog
 from app.runtime import fx, store
 
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -81,6 +84,23 @@ class SummaryIn(BaseModel):
     contract_days: int = Field(ge=1, le=365)
 
 
+class CompanyIn(BaseModel):
+    changed_by: str
+    name: str = Field(max_length=200)
+    address: str = Field(default="", max_length=300)
+    pib: str = Field(default="", max_length=20)
+    mb: str = Field(default="", max_length=20)
+    account: str = Field(default="", max_length=60)
+    email: str = Field(default="", max_length=200)
+    phone: str = Field(default="", max_length=60)
+    vat_payer: bool = False
+
+
+class MailTestIn(BaseModel):
+    changed_by: str
+    to: str
+
+
 class WhoIn(BaseModel):
     changed_by: str
 
@@ -144,6 +164,28 @@ def _view(session: Session, base: Settings) -> dict:
             "new_supplier": bool(eff.second_new_supplier),
             "bank_days": eff.second_bank_days,
             "legal_red": bool(eff.second_legal_red),
+        },
+        "company": {
+            "name": eff.company_name,
+            "address": eff.company_address,
+            "pib": eff.company_pib,
+            "mb": eff.company_mb,
+            "account": eff.company_account,
+            "email": eff.company_email,
+            "phone": eff.company_phone,
+            "vat_payer": bool(eff.company_vat_payer),
+            "pdf_missing": pdf_missing(eff),
+        },
+        # how mail leaves, for a person to check; the password is only reported as set or not
+        "mail": {
+            "real": eff.mail_real_send_enabled,
+            "host": eff.smtp_host,
+            "port": eff.smtp_port,
+            "security": eff.smtp_security,
+            "from": eff.mail_from,
+            "login": bool(eff.smtp_user and eff.smtp_password),
+            "allowed": sorted(eff.allowed_recipients),
+            "problem": config_problem(eff),
         },
         "rechecks": {"months": eff.recheck_months, "warn_days": eff.recheck_warn_days},
         "scoring": {
@@ -221,6 +263,63 @@ def check_key(api_key: str, model: str) -> dict:
     except anthropic.APIError as exc:
         return {"ok": False, "detail": f"The API answered with an error ({type(exc).__name__})."}
     return {"ok": True, "detail": f"The key works with {model}."}
+
+
+@router.put("/company")
+def save_company(
+    body: CompanyIn, session: Session = Depends(get_session), settings: Settings = Depends(get_settings)
+):
+    """The company that letters and quote PDFs come from."""
+    values = {k: " ".join(v.split()) for k, v in body.model_dump(exclude={"changed_by", "vat_payer"}).items()}
+    if values["pib"] and not valid_pib(values["pib"]):
+        raise _bad(ValueError("the PIB is not valid: nine digits, the last one is a check digit"))
+    if values["mb"] and not (len(values["mb"]) == 8 and values["mb"].isdigit()):
+        raise _bad(ValueError("the registration number (MB) has eight digits"))
+    if values["email"] and not address_of(values["email"]):
+        raise _bad(ValueError("the company email is not a valid address"))
+    saved = {f"company_{k}": v for k, v in values.items()} | {"company_vat_payer": int(body.vat_payer)}
+    try:
+        store.save(session, settings, body.changed_by, saved)
+        store.apply(session, settings)
+    except store.SettingsError as exc:
+        session.rollback()
+        raise _bad(exc) from exc
+    return _view(session, settings)
+
+
+@router.post("/mail/test")
+def test_mail(
+    body: MailTestIn, session: Session = Depends(get_session), settings: Settings = Depends(get_settings)
+):
+    """One short message to an address the person names, over the same path as every other letter."""
+    if not address_of(body.to):
+        raise _bad(ValueError("enter one valid email address"))
+    eff = _effective(session, settings)
+    mail = OutboundMail(
+        body.to.strip(),
+        "PowerProcurement: test",
+        "Ovo je probna poruka iz aplikacije PowerProcurement.\nThis is a test message from PowerProcurement.",
+        approved_by=body.changed_by,
+    )
+    try:
+        went = MailSender(eff).send(mail)
+    except (SendRefused, SendFailed) as exc:
+        return {"ok": False, "detail": str(exc)}
+    except OSError as exc:
+        return {"ok": False, "detail": f"the mail server cannot be reached ({type(exc).__name__})"}
+    session.add(
+        AuditLog(
+            actor="human",
+            actor_id=body.changed_by.strip(),
+            action="mail.test",
+            payload={"to": body.to, "via": went},
+        )
+    )
+    session.commit()
+    return {
+        "ok": True,
+        "detail": "Sent to Mailpit (demo mode)." if went == "mailpit" else f"Sent to {body.to.strip()}.",
+    }
 
 
 @router.put("/fx")

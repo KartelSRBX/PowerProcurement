@@ -9,6 +9,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -260,6 +261,20 @@ class CustomerQuote(Base):
         String(16), nullable=False, default="flat estimate", server_default="flat estimate"
     )
     cost_breakdown: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    # percent of VAT the quote PDF adds to the price; empty = the seller does not charge VAT
+    vat_rate: Mapped[float | None] = mapped_column(Float)
+
+
+class QuoteFile(Base):
+    """The PDF that went out with a quote, kept exactly as the customer received it."""
+
+    __tablename__ = "quote_files"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    quote_id: Mapped[int] = mapped_column(ForeignKey("customer_quotes.id"), unique=True, nullable=False)
+    filename: Mapped[str] = mapped_column(String(120), nullable=False)
+    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class OfferCost(Base):

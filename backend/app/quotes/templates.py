@@ -1,4 +1,7 @@
+from app.company import DEMO_SIGN
 from app.rfq.templates import ItemLine, fmt_qty
+
+VALID_DAYS = 14  # the letter and the PDF state the same validity
 
 
 def _lines(items: list[ItemLine]) -> str:
@@ -6,19 +9,27 @@ def _lines(items: list[ItemLine]) -> str:
 
 
 def quote_letter(
-    lang: str, items: list[ItemLine], price: float, currency: str, lead_days: int, ref: str
+    lang: str,
+    items: list[ItemLine],
+    price: float,
+    currency: str,
+    lead_days: int,
+    ref: str,
+    sign: str = DEMO_SIGN,
+    net: str = "",
 ) -> tuple[str, str]:
-    amount = f"{price:,.2f} {currency}"
+    """`net` is the note that the price is without VAT, from a seller who charges it."""
+    amount = f"{price:,.2f} {currency}{net}"
     if lang == "sr":
         return (
             f"Ponuda [{ref}]",
             "Poštovani,\n\nhvala na upitu. Naša ponuda:\n"
             f"{_lines(items)}\n\nUkupna cena: {amount}\nRok isporuke: {lead_days} dana od porudžbine\n"
-            "Ponuda važi 14 dana.\n\nSrdačan pozdrav,\nPowerProcurement (demo)",
+            f"Ponuda važi {VALID_DAYS} dana.\n\nSrdačan pozdrav,\n{sign}",
         )
     return (
         f"Quotation [{ref}]",
         "Dear customer,\n\nthank you for your request. Our offer:\n"
         f"{_lines(items)}\n\nTotal price: {amount}\nLead time: {lead_days} days from order\n"
-        "This offer is valid for 14 days.\n\nKind regards,\nPowerProcurement (demo)",
+        f"This offer is valid for {VALID_DAYS} days.\n\nKind regards,\n{sign}",
     )

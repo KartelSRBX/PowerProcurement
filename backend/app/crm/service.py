@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.assist import review
+from app.company import pdf_missing
 from app.config import Settings
 from app.currency import convert, to_eur
 from app.intake.evaluate import load_gold, normalize
@@ -23,6 +24,7 @@ from app.models import (
     Offer,
     Outcome,
     PurchaseOrder,
+    QuoteFile,
     Rfq,
     Supplier,
 )
@@ -833,6 +835,7 @@ def approvals(session: Session, settings: Settings, status: str = "pending", lim
     pending = status == "pending"
     want = ("draft",) if pending else ("sent", "rejected")
     suppliers = {s.id: s for s in session.scalars(select(Supplier))}
+    with_pdf = set(session.scalars(select(QuoteFile.quote_id)))
     items: list[dict] = []
     for r in session.scalars(select(Rfq).where(Rfq.status.in_(want))):
         sup = suppliers[r.supplier_id]
@@ -900,6 +903,10 @@ def approvals(session: Session, settings: Settings, status: str = "pending", lim
                     "currency": q.currency,
                     "cost_eur": q.cost_eur,
                     "markup": q.markup,
+                    "vat_rate": q.vat_rate,
+                    # why no PDF goes with it: details missing in Settings, or it was sent without one
+                    "pdf_missing": pdf_missing(settings) if q.status != "sent" else [],
+                    "has_pdf": q.id in with_pdf if q.status == "sent" else not pdf_missing(settings),
                 },
             }
         )

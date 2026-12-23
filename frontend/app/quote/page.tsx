@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { api, eur } from "../lib/api";
+import { MailTo } from "../lib/mail";
 import { usePerson } from "../lib/person";
 
 function Inner() {
@@ -124,7 +125,7 @@ function Inner() {
                     <div className="muted">Subject: {q.subject}</div>
                     <textarea defaultValue={q.body} onBlur={(e) => e.target.value !== q.body && act(() => api(`/quotes/${q.id}`, { method: "PATCH", json: { body: e.target.value } }))} />
                     <div className="row">
-                      <button className="primary" disabled={!who} onClick={() => act(() => post(`/quotes/${q.id}/decision`, { approve: true, decided_by: who }))}>Approve and send to customer (to Mailpit)</button>
+                      <button className="primary" disabled={!who} onClick={() => act(() => post(`/quotes/${q.id}/decision`, { approve: true, decided_by: who }))}>Approve and send to customer<MailTo /></button>
                       <button disabled={!who} onClick={() => act(() => post(`/quotes/${q.id}/decision`, { approve: false, decided_by: who }))}>Reject</button>
                     </div>
                   </>

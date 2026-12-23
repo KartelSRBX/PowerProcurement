@@ -7,11 +7,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import guard
+from app.company import pdf_missing
 from app.config import Settings, get_settings
 from app.currency import to_eur
 from app.db import get_session
 from app.intake.schemas import ParsedRequest
-from app.mail.sender import MailSender, SendRefused
+from app.mail.sender import MailSender, SendFailed, SendRefused
 from app.models import (
     CustomerQuote,
     MarketPrice,
@@ -19,6 +20,7 @@ from app.models import (
     Outcome,
     PriceEvent,
     PurchaseOrder,
+    QuoteFile,
     RequestItem,
     Rfq,
     ShortlistEntry,
@@ -26,6 +28,7 @@ from app.models import (
 )
 from app.pipeline import compare, delivery, invoices, savings, second, signals, summary, urgency
 from app.pipeline import service as svc
+from app.quotes import pdf as quote_pdf
 from app.scoring.scoring import Weights
 
 router = APIRouter(tags=["pipeline"])
@@ -45,6 +48,8 @@ def guarded(fn, *args, **kwargs):
         raise HTTPException(409, str(exc)) from exc
     except SendRefused as exc:
         raise HTTPException(403, str(exc)) from exc
+    except SendFailed as exc:
+        raise HTTPException(502, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -72,6 +77,10 @@ class SelectIn(BaseModel):
 class RfqEditIn(BaseModel):
     subject: str | None = None
     body: str | None = None
+
+
+class QuoteEditIn(RfqEditIn):
+    vat_rate: float | None = Field(default=None, ge=0, le=100)  # null = no VAT is charged
 
 
 class DecisionIn(BaseModel):
@@ -348,23 +357,49 @@ def create_quote(
 def quotes(
     request_id: int, session: Session = Depends(get_session), settings: Settings = Depends(get_settings)
 ):
+    sent_with_pdf = set(session.scalars(select(QuoteFile.quote_id)))
+    can_make = not pdf_missing(settings)
     return [
-        _dump(q) | {"price_eur": round(to_eur(q.price, q.currency, settings), 2)}
+        _dump(q)
+        | {
+            "price_eur": round(to_eur(q.price, q.currency, settings), 2),
+            "has_pdf": q.id in sent_with_pdf if q.status == "sent" else can_make,
+        }
         for q in session.scalars(select(CustomerQuote).where(CustomerQuote.request_id == request_id))
     ]
 
 
 @router.patch("/quotes/{quote_id}")
-def edit_quote(quote_id: int, body: RfqEditIn, request: Request, session: Session = Depends(get_session)):
+def edit_quote(quote_id: int, body: QuoteEditIn, request: Request, session: Session = Depends(get_session)):
     q = session.get(CustomerQuote, quote_id)
     if q is None:
         raise HTTPException(404, "quote not found")
     if q.status != "draft":
         raise HTTPException(409, "only drafts can be edited")
     q.subject, q.body = body.subject or q.subject, body.body or q.body
+    if "vat_rate" in body.model_fields_set:
+        q.vat_rate = body.vat_rate
     guard.remember_editor(request, q)
     session.commit()
     return _dump(q)
+
+
+@router.get("/quotes/{quote_id}/pdf")
+def quote_as_pdf(
+    quote_id: int, session: Session = Depends(get_session), settings: Settings = Depends(get_settings)
+):
+    """The PDF of a quote: the copy that was sent, or for a quote not sent yet how it would look today."""
+    q = session.get(CustomerQuote, quote_id)
+    if q is None:
+        raise HTTPException(404, "quote not found")
+    kept = quote_pdf.sent_file(session, quote_id)
+    if kept is None and q.status == "sent":
+        raise HTTPException(404, "this quote was sent without a PDF")
+    content = kept.content if kept else guarded(quote_pdf.build, session, settings, q)
+    name = kept.filename if kept else quote_pdf.filename(q)
+    return Response(
+        content, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{name}"'}
+    )
 
 
 @router.post("/quotes/{quote_id}/decision")

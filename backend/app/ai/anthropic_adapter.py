@@ -23,9 +23,10 @@ class AnthropicAdapter:
             messages=[{"role": "user", "content": prompt.render(variables)}],
             output_format=schema,
         )
+        # Anything but a normal end (max_tokens, refusal, schema_enforcement_failed) is not a usable answer.
         parsed = response.parsed_output
-        if parsed is None:
-            raise ValueError(f"model returned no parsable answer (stop_reason={response.stop_reason})")
+        if parsed is None or response.stop_reason != "end_turn":
+            raise ValueError(f"model returned no usable answer (stop_reason={response.stop_reason})")
         return AIResult(
             parsed=parsed,
             model=self.model,

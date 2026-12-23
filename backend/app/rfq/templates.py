@@ -3,6 +3,8 @@ An AI drafting step can later replace these through the same function signatures
 
 from dataclasses import dataclass
 
+from app.company import DEMO_SIGN
+
 
 @dataclass(frozen=True)
 class ItemLine:
@@ -32,7 +34,12 @@ def _lines(items: list[ItemLine]) -> str:
 
 
 def rfq_letter(
-    lang: str, supplier_name: str, items: list[ItemLine], needed_by: str | None, ref: str
+    lang: str,
+    supplier_name: str,
+    items: list[ItemLine],
+    needed_by: str | None,
+    ref: str,
+    sign: str = DEMO_SIGN,
 ) -> tuple[str, str]:
     if lang == "sr":
         subject = f"Upit za ponudu [{ref}]"
@@ -43,7 +50,7 @@ def rfq_letter(
             f"{_lines(items)}\n\n{deadline}"
             "U ponudi navedite: jediničnu cenu i valutu, minimalnu količinu porudžbine, rok isporuke, "
             "uslove plaćanja, garanciju i rok važenja ponude.\n\n"
-            "Srdačan pozdrav,\nPowerProcurement (demo)"
+            f"Srdačan pozdrav,\n{sign}"
         )
     else:
         subject = f"Request for quotation [{ref}]"
@@ -54,6 +61,6 @@ def rfq_letter(
             f"{_lines(items)}\n\n{deadline}"
             "Please state: unit price and currency, minimum order quantity, lead time, payment terms, "
             "warranty and the validity of the offer.\n\n"
-            "Kind regards,\nPowerProcurement (demo)"
+            f"Kind regards,\n{sign}"
         )
     return subject, body

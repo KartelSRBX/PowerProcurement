@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, eur } from "../../lib/api";
+import { MailTo } from "../../lib/mail";
 import { usePerson } from "../../lib/person";
 import { AiOff, aiTag, useAi } from "../../lib/ai";
 import { TasksPanel } from "./Tasks";
@@ -79,7 +80,7 @@ export default function RequestPage() {
           {r.status === "draft" ? <>
             <textarea defaultValue={r.body} onBlur={(e) => e.target.value !== r.body && act(() => api(`/rfqs/${r.id}`, { method: "PATCH", json: { body: e.target.value } }))} />
             <div className="row">
-              <button className="primary" disabled={!who} onClick={() => act(() => post(`/rfqs/${r.id}/decision`, { approve: true, decided_by: who }))}>Approve and send to Mailpit</button>
+              <button className="primary" disabled={!who} onClick={() => act(() => post(`/rfqs/${r.id}/decision`, { approve: true, decided_by: who }))}>Approve and send<MailTo /></button>
               <button disabled={!who} onClick={() => act(() => post(`/rfqs/${r.id}/decision`, { approve: false, decided_by: who }))}>Reject</button></div>
           </> : <pre className="muted" style={{ whiteSpace: "pre-wrap" }}>{r.body}</pre>}
         </div>)}
@@ -113,8 +114,8 @@ export default function RequestPage() {
             {q.price_eur < q.cost_eur && <span className="err">below cost</span>}</div>
           {q.status === "draft" ? <>
             <textarea defaultValue={q.body} onBlur={(e) => e.target.value !== q.body && act(() => api(`/quotes/${q.id}`, { method: "PATCH", json: { body: e.target.value } }))} />
-            <div className="row"><button className="primary" disabled={!who} onClick={() => act(() => post(`/quotes/${q.id}/decision`, { approve: true, decided_by: who }))}>Approve and send to customer (Mailpit)</button>
-              <button disabled={!who} onClick={() => act(() => post(`/quotes/${q.id}/decision`, { approve: false, decided_by: who }))}>Reject</button></div></> : null}
+            <div className="row"><button className="primary" disabled={!who} onClick={() => act(() => post(`/quotes/${q.id}/decision`, { approve: true, decided_by: who }))}>Approve and send to customer<MailTo /></button>
+              <button disabled={!who} onClick={() => act(() => post(`/quotes/${q.id}/decision`, { approve: false, decided_by: who }))}>Reject</button><QuotePdfLink q={q} /></div></> : q.status === "sent" && q.has_pdf ? <QuotePdfLink q={q} /> : null}
         </div>)}
         {sentQuote && <div className="row"><b>Customer answer:</b>
           {["accepted", "rejected", "silence"].map((k) => <button key={k} disabled={!who} onClick={() => act(() => post(`/quotes/${sentQuote.id}/outcome`, { kind: k, confirmed_by: who }))}>{k}</button>)}
@@ -149,4 +150,10 @@ export default function RequestPage() {
       </section>
     </>
   );
+}
+
+/** The quote's PDF; before approval it is a preview, and without company details there is none. */
+function QuotePdfLink({ q }: { q: any }) {
+  if (q.status !== "sent" && !q.has_pdf) return <span className="muted">No PDF: <Link href="/settings">enter your company's details</Link></span>;
+  return <a href={`/api/quotes/${q.id}/pdf`} target="_blank" rel="noreferrer">PDF{q.vat_rate != null ? ` · VAT ${q.vat_rate}%` : ""}</a>;
 }

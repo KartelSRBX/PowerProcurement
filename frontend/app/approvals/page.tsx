@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, eur, fmtDate } from "../lib/api";
+import { MailTo } from "../lib/mail";
 import { usePerson } from "../lib/person";
 import { ChangesVsTemplate } from "../components/ReviewHints";
 
 const KIND: Record<string, string> = { rfq: "supplier RFQ", quote: "customer quote", followup: "supplier follow-up", reminder: "customer reminder", confirmation: "order confirmation", delivery: "delivery question", delay: "delay question" };
+
+const vatKey = (r?: number | null) => (r == null ? "" : String(r));
 
 export default function Approvals() {
   const { person } = usePerson();
@@ -16,6 +19,7 @@ export default function Approvals() {
   const [rows, setRows] = useState<any[]>([]);
   const [sel, setSel] = useState<string | null>(null);
   const [text, setText] = useState("");
+  const [vat, setVat] = useState("");
   const [err, setErr] = useState("");
 
   const load = useCallback(async () => {
@@ -25,7 +29,7 @@ export default function Approvals() {
 
   const shown = rows.filter((r) => kind === "all" || r.kind === kind);
   const cur = shown.find((r) => r.key === sel) ?? null;
-  useEffect(() => { setText(cur?.body ?? ""); }, [cur?.key]);  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setText(cur?.body ?? ""); setVat(vatKey(cur?.quote?.vat_rate)); }, [cur?.key]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   const base = (r: any) => (r.kind === "rfq" ? `/rfqs/${r.id}` : r.kind === "quote" ? `/quotes/${r.id}` : `/letters/${r.id}`);
   const busy = useRef(false);  // a double click must not send twice
@@ -34,7 +38,8 @@ export default function Approvals() {
     busy.current = true;
     setErr("");
     try {
-      if (text !== cur.body) await api(base(cur), { method: "PATCH", json: { body: text } });
+      const newVat = cur.quote && vat !== vatKey(cur.quote.vat_rate);
+      if (text !== cur.body || newVat) await api(base(cur), { method: "PATCH", json: { body: text, ...(newVat ? { vat_rate: vat === "" ? null : Number(vat) } : {}) } });
       await api(`${base(cur)}/decision`, { method: "POST", json: { approve, decided_by: who } });
       setSel(null);
       await load();
@@ -72,7 +77,7 @@ export default function Approvals() {
         </div>
 
         <div className="pane">
-          {!cur && <div className="pane-b muted">Pick a letter on the left. Nothing leaves the system until you approve it; in the demo approved letters go to Mailpit.</div>}
+          {!cur && <div className="pane-b muted">Pick a letter on the left. Nothing leaves the system until you approve it.</div>}
           {cur && (
             <>
               <div className="pane-h">
@@ -82,12 +87,13 @@ export default function Approvals() {
                 {cur.warnings.map((w: string) => <div key={w} className="err">{w}</div>)}
               </div>
               <div className="pane-b">
+                {cur.quote && <QuotePdf q={cur.quote} id={cur.id} pending={mode === "pending"} sent={cur.status === "sent"} vat={vat} setVat={setVat} />}
                 <ChangesVsTemplate changes={cur.changes} draftedBy={cur.drafted_by} />
                 {mode === "pending" ? (
                   <>
                     <textarea style={{ minHeight: "18rem" }} value={text} onChange={(e) => setText(e.target.value)} />
                     <div className="row">
-                      <button className="primary" disabled={!who} onClick={() => decide(true)}>Approve and send (to Mailpit)</button>
+                      <button className="primary" disabled={!who} onClick={() => decide(true)}>Approve and send<MailTo /></button>
                       <button disabled={!who} onClick={() => decide(false)}>Reject</button>
                       {text !== cur.body && <span className="muted">your edits are saved with the decision</span>}
                     </div>
@@ -100,5 +106,21 @@ export default function Approvals() {
         </div>
       </div>
     </>
+  );
+}
+
+/** The PDF that goes out with a quote: the VAT rate, a preview, and what is missing when there is none. */
+function QuotePdf({ q, id, pending, sent, vat, setVat }: { q: any; id: number; pending: boolean; sent: boolean; vat: string; setVat: (v: string) => void }) {
+  if (pending && q.pdf_missing.length > 0) return <div className="warn-note">No PDF is attached: <Link href="/settings">enter your company's details in Settings</Link> first.</div>;
+  if (!pending && !(sent && q.has_pdf)) return null;
+  const changed = vat !== vatKey(q.vat_rate);
+  return (
+    <div className="row" data-testid="quote-pdf">
+      {pending && <label>VAT <select value={vat} onChange={(e) => setVat(e.target.value)} data-testid="vat-rate">
+        <option value="20">20%</option><option value="10">10%</option><option value="0">0%</option><option value="">not charged</option></select></label>}
+      {changed ? <span className="muted">The new rate is saved with the decision.</span>
+        : <a href={`/api/quotes/${id}/pdf`} target="_blank" rel="noreferrer">{pending ? "Preview the PDF" : "PDF that was sent"}</a>}
+      {pending && <span className="muted">The PDF is attached on approval. It states the calculated price {eur(q.price)} {q.currency}, also if you edit the text below.</span>}
+    </div>
   );
 }

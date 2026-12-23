@@ -168,7 +168,7 @@ export default function MailPage() {
           {([["all", "All"], ["in", "Inbox"], ["out", "Sent"]] as const).map(([k, l]) => (
             <div key={k} className={`folder ${folder === k ? "active" : ""}`} onClick={() => setFolder(k)}><span>{l}</span><span className="muted">{counts[k]}</span></div>
           ))}
-          <div className="muted" style={{ marginTop: "1rem" }}>Outgoing emails are created only after a person approves; in the demo they arrive in Mailpit.</div>
+          <div className="muted" style={{ marginTop: "1rem" }}>Outgoing emails are created only after a person approves.</div>
           <button style={{ marginTop: ".8rem", width: "100%" }} onClick={demo}>Load 16 demo emails</button>
           <button style={{ marginTop: ".5rem", width: "100%" }} onClick={parseAll} disabled={!aiOn} title={aiOn ? "" : "Add an API key in Settings"}>Parse all with AI</button>
           {!aiOn && <div className="muted" style={{ marginTop: ".3rem" }}><Link href="/settings">Add a key</Link> to read the whole inbox at once.</div>}

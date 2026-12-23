@@ -14,7 +14,7 @@ class Settings(BaseSettings):
 
     ai_provider: Literal["mock", "anthropic"] = "mock"
     ai_model: str = "claude-sonnet-5-5"
-    ai_max_tokens: int = 4096
+    ai_max_tokens: int = 16000  # includes the model's thinking, so a low limit cuts answers off
     ai_confidence_threshold: float = Field(default=0.75, ge=0, le=1)
     anthropic_api_key: str = ""
 
@@ -29,6 +29,22 @@ class Settings(BaseSettings):
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     mail_from: str = "procurement@demo.local"
+    mail_reply_to: str = ""
+    # Only for real sending. starttls (port 587) or ssl (port 465); real mail is never sent unencrypted.
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_security: Literal["none", "starttls", "ssl"] = "none"
+
+    # The company the letters and quotes come from. Entered in Settings; empty = the demo signature.
+    company_name: str = ""
+    company_address: str = ""
+    company_pib: str = ""  # tax number
+    company_mb: str = ""  # registration number
+    company_account: str = ""
+    company_email: str = ""
+    company_phone: str = ""
+    # 1 = the company charges VAT: quotes state the price without VAT, the VAT and the total with it.
+    company_vat_payer: int = Field(default=0, ge=0, le=1)
 
     # Exchange rates: units of currency per 1 EUR. "manual" uses the two numbers below; "nbs" uses the
     # National Bank of Serbia middle rates fetched from fx_nbs_url ({code} is replaced by EUR or USD).

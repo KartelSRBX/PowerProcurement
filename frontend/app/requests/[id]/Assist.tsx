@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, eur } from "../../lib/api";
 import { AiOff, aiTag } from "../../lib/ai";
+import { MailTo } from "../../lib/mail";
 
 type Ctx = { id: string; who: string; ai: boolean | null; d: any; act: (fn: () => Promise<unknown>) => Promise<void>; post: (p: string, j?: unknown) => Promise<any> };
 
@@ -230,7 +231,7 @@ export function InvoiceRequest({ po, who, act, post }: { po: any; who: string; a
     <div className="row"><span className="muted">To: {draft.to}</span>{aiTag(draft.drafted_by)}</div>
     <input style={{ width: "100%" }} value={subject} onChange={(e) => setSubject(e.target.value)} />
     <textarea value={body} onChange={(e) => setBody(e.target.value)} />
-    <div className="row"><button className="primary" disabled={!who} onClick={() => act(async () => { await post(`/orders/${po.id}/invoice-request`, { approved_by: who, subject, body }); setDraft(null); })}>Approve and send to supplier (Mailpit)</button>
+    <div className="row"><button className="primary" disabled={!who} onClick={() => act(async () => { await post(`/orders/${po.id}/invoice-request`, { approved_by: who, subject, body }); setDraft(null); })}>Approve and send to supplier<MailTo /></button>
       <button onClick={() => setDraft(null)}>Cancel</button></div>
   </div>;
 }

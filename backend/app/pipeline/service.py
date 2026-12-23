@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.assist.drafts import invoice_text, quote_text, rfq_text
 from app.assist.pool import augment_shortlist
+from app.company import pdf_missing, signature
 from app.config import Settings
 from app.currency import convert, to_eur
 from app.intake.routing import rfq_message_id
@@ -19,7 +20,7 @@ from app.intake.schemas import ParsedRequest
 from app.intake.service import sync_items
 from app.legal.incoterms import CODES as INCOTERM_CODES
 from app.legal.service import blocker as legal_blocker
-from app.mail.sender import MailSender, OutboundMail
+from app.mail.sender import Attachment, MailSender, OutboundMail
 from app.models import (
     AuditLog,
     CustomerQuote,
@@ -31,6 +32,7 @@ from app.models import (
     Outcome,
     PriceEvent,
     PurchaseOrder,
+    QuoteFile,
     RequestItem,
     Rfq,
     ShortlistEntry,
@@ -41,10 +43,13 @@ from app.pipeline import second
 from app.pricing.incoterm_notes import carriage_flag
 from app.pricing.offer_cost import cost_for
 from app.pricing.service import fetch_target_prices, target_total_eur
+from app.quotes import pdf as quote_pdf
 from app.rfq.templates import ItemLine, pick_language
 from app.scoring.scoring import OfferFacts, SupplierFacts, Weights, score_delivery_history, score_offers
 from app.suppliers.performance import performance
 from app.suppliers.shortlist import build_shortlist, catalog_lines_for
+
+STANDARD_VAT = 20.0  # percent, the general rate in Serbia; a person can change it on a draft quote
 
 
 class PipelineError(Exception):
@@ -577,6 +582,7 @@ def create_quote(
         body=body,
         drafted_by=drafted_by,
         template_body=draft.template,
+        vat_rate=STANDARD_VAT if settings.company_vat_payer else None,
     )
     session.add(quote)
     session.add(
@@ -615,9 +621,22 @@ def decide_quote(
     claim_draft(session, CustomerQuote, quote_id)
     session.refresh(quote)
     if approve:
+        files: tuple[Attachment, ...] = ()
+        if not pdf_missing(sender.settings):
+            try:
+                content = quote_pdf.build(session, sender.settings, quote)
+            except Exception:
+                release_draft(session, quote)
+                raise
+            files = (Attachment(quote_pdf.filename(quote), content),)
         quote.sent_to = send_claimed(
-            session, sender, quote, OutboundMail(req.sender, quote.subject, quote.body, approved_by=by)
+            session,
+            sender,
+            quote,
+            OutboundMail(req.sender, quote.subject, quote.body, approved_by=by, attachments=files),
         )
+        for f in files:
+            session.add(QuoteFile(quote_id=quote.id, filename=f.filename, content=f.content))
         quote.status = "sent"
         session.add(
             PriceEvent(
@@ -749,6 +768,7 @@ def create_po(
         offer.total_price,
         offer.currency,
         _ref(request_id),
+        sign=signature(settings),
     )
     po = PurchaseOrder(
         request_id=request_id,

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { useRealMail } from "../lib/mail";
 import { PersonProvider, usePerson } from "../lib/person";
 import { Login } from "./Login";
 
@@ -61,9 +62,9 @@ function Top({ title }: { title: string }) {
       <span className="title">{title}</span>
       <span className={`chip ${down ? "bad" : "ok"}`}>{down ? "server unreachable" : "server online"}</span>
       {health && <Link className={`chip ${health.ai_provider === "mock" ? "warn" : "ok"}`} href="/settings">AI: {health.ai_provider === "mock" ? "off (mock)" : health.ai_provider}</Link>}
-      {health && <span className="chip warn">mail: {health.mail_mode}</span>}
+      {health && <Link className={`chip ${health.mail_mode === "real" ? "ok" : "warn"}`} href="/settings">mail: {health.mail_mode === "real" ? "real" : "demo"}</Link>}
       <ThemeSwitch />
-      <a className="chip" href="http://localhost:8025" target="_blank" rel="noreferrer">Mailpit ↗</a>
+      {health && health.mail_mode !== "real" && <a className="chip" href="http://localhost:8025" target="_blank" rel="noreferrer">Mailpit ↗</a>}
       {auth?.enabled && auth.user ? (
         <span className="person" data-testid="signed-in">Signed in: <b>{auth.user.name}</b> <span className="muted">({auth.user.roles.join(", ")})</span>{" "}
           <button onClick={async () => { await api("/auth/logout", { method: "POST" }); await refreshAuth(); }}>Sign out</button></span>
@@ -86,6 +87,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [waiting, setWaiting] = useState(0);
   const [today, setToday] = useState(0);
+  const realMail = useRealMail();
   useEffect(() => {
     const load = () => {
       api<any[]>("/approvals").then((a) => setWaiting(a.length)).catch(() => setWaiting(0));
@@ -110,7 +112,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               {n.href === "/today" && today > 0 && <span className="chip warn" style={{ marginLeft: "auto" }}>{today}</span>}
             </Link>
           ))}
-          <div className="side-foot">Demo: synthetic data, email goes only to Mailpit. Every outgoing email is sent only after a person approves it.</div>
+          <div className="side-foot">{realMail === false && <>Demo: email goes only to Mailpit. </>}Every outgoing email is sent only after a person approves it.</div>
         </nav>
         <Top title={current?.label ?? "PowerProcurement"} />
         <main className={`hud-main ${narrow ? "narrow" : ""}`}><Gate>{children}</Gate></main>

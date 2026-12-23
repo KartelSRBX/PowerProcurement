@@ -4,6 +4,7 @@ take. They read recorded text and times; they never block an approval or change 
 from datetime import UTC, datetime, timedelta
 
 from app.assist import drafts, review
+from app.config import Settings
 from app.models import CustomerQuote, Letter, Rfq
 from app.rfq.templates import ItemLine, rfq_letter
 from tests.test_comparison import _offer, _setup
@@ -42,7 +43,7 @@ def test_a_draft_carries_the_template_text_and_still_unpacks_as_three(monkeypatc
         "_ai_letter",
         lambda *a, **k: ("AI subject [PP-00001]", "AI wrote this letter text", "AI · test"),
     )
-    d = drafts.rfq_text(None, None, "en", "Acme", items, None, "PP-00001")
+    d = drafts.rfq_text(None, Settings(_env_file=None), "en", "Acme", items, None, "PP-00001")
     subject, body, by = d
     assert (subject, body, by) == ("AI subject [PP-00001]", "AI wrote this letter text", "AI · test")
     assert d.template == rfq_letter("en", "Acme", items, None, "PP-00001")[1] != body
