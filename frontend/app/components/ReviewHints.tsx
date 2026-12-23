@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { tb, tr, trn } from "../lib/i18n";
-import { api } from "../lib/api";
+import { api, dec } from "../lib/api";
 
 /** What a letter says now compared with the plain template for the same facts. A hint for the reader; it blocks nothing. */
 export function ChangesVsTemplate({ changes, draftedBy }: { changes: any; draftedBy?: string }) {
@@ -26,7 +26,7 @@ export function ReviewStats({ days }: { days: number }) {
   const [s, setS] = useState<any>(null);
   useEffect(() => { api(`/approvals/stats?days=${days}`).then(setS).catch(() => setS(null)); }, [days]);
   if (!s) return null;
-  const fmt = (m: number | null) => (m == null ? "—" : m < 90 ? `${m} min` : `${(m / 60).toFixed(1)} h`);
+  const fmt = (m: number | null) => (m == null ? "—" : m < 90 ? `${m} min` : `${dec(m / 60, 1)} h`);
   const share = (x: { compared: number; changed: number }) => (x.compared ? tr("{0} of {1} changed", x.changed, x.compared) : tr("nothing compared yet"));
   return (
     <section data-testid="review-stats">

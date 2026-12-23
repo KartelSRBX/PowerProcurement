@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { tb, tr, trn } from "../lib/i18n";
-import { api } from "../lib/api";
+import { api, dec } from "../lib/api";
 import Narrative from "../components/Narrative";
 
-const pct = (x: number | null | undefined, d = 0) => (x == null ? "–" : `${(x * 100).toFixed(d)}%`);
+const pct = (x: number | null | undefined, d = 0) => (x == null ? "–" : `${dec(x * 100, d)}%`);
 
 function Chart({ data, field, suggested, max, label }: { data: any[]; field: "win_rate" | "expected_margin"; suggested?: number[]; max: number; label: string }) {
   const w = 600, h = 120, bw = w / data.length;

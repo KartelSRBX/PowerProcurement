@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { tb, tr, trn } from "../../lib/i18n";
-import { api, eur } from "../../lib/api";
+import { api, eur, dec } from "../../lib/api";
 
 /** The baseline of one order for the savings ledger: what the goods would have cost, and on what basis a named person says so. */
 export function SavingsBaseline({ po, who }: { po: any; who: string }) {
@@ -38,7 +38,7 @@ export function SavingsBaseline({ po, who }: { po: any; who: string }) {
     <div className="letter" data-testid="savings-baseline">
       <div className="row"><b>{tr("Savings baseline")}</b>
         {b ? <><span>{trn("{0} · {1}{2} · set by {3}", <b>{eur(b.amount_eur)} EUR</b>, tb(b.label), b.note && ` · ${tb(b.note)}`, b.set_by)}</span>
-          <span className={`tag ${saving! >= 0 ? "ok" : "bad"}`}>{trn("negotiated {0} {1} EUR ({2}%)", saving! >= 0 ? tr("saving") : tr("overspend"), eur(Math.abs(saving!)), (100 * saving! / b.amount_eur).toFixed(1))}</span></>
+          <span className={`tag ${saving! >= 0 ? "ok" : "bad"}`}>{trn("negotiated {0} {1} EUR ({2}%)", saving! >= 0 ? tr("saving") : tr("overspend"), eur(Math.abs(saving!)), dec(100 * saving! / b.amount_eur, 1))}</span></>
           : <span className="muted">{trn("not set: agreed {0} EUR (goods, without VAT)", eur(v.negotiated_eur))}</span>}
         {!open && <button disabled={!who} onClick={() => { setOpen(true); setBasis(v.candidates[0]?.basis ?? "manual"); }}>{b ? tr("Change") : tr("Set baseline")}</button>}
         {b && !open && <button disabled={!who} onClick={clear}>{tr("Clear")}</button>}</div>

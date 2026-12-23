@@ -1273,4 +1273,8 @@ export const SR_UI: Record<string, string> = {
   "You have {0} request(s).": "Imate zahteva: {0}.",
   "Event": "Događaj",
   "Detail": "Detalj",
+  "Documents read by AI this month": "Dokumenti koje je AI pročitao ovog meseca",
+  "over the limit: {0}": "preko paketa: {0}",
+  "One document is one email, supplier answer, customer answer or contract that the AI read. Letters and explanations it wrote are not documents ({0} this month). Above the limit the AI keeps working and the extra documents are settled separately. Tokens this month: {1} in, {2} out.": "Jedan dokument je jedan mejl, odgovor dobavljača, odgovor kupca ili ugovor koji je AI pročitao. Pisma i objašnjenja koja je napisao nisu dokumenti (ovog meseca: {0}). Preko ograničenja AI nastavlja da radi, a dodatni dokumenti se obračunavaju posebno. Tokeni ovog meseca: {1} ulaz, {2} izlaz.",
+  "Included per month": "Uključeno mesečno",
 };

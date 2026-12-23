@@ -1,20 +1,20 @@
 :root {
   color-scheme: dark;
   --bg: #0a0f1f; --panel: #111a31; --panel2: #17223f; --line: #26335a; --text: #e6ecff; --muted: #8b99c2;
-  --accent: #3dd6f5; --accent2: #7c5cff; --ok: #3ddc97; --warn: #f5b53d; --bad: #ff6b6b;
+  --accent: #3dd6f5; --on-accent: #04121a; --accent2: #7c5cff; --ok: #3ddc97; --warn: #f5b53d; --bad: #ff6b6b;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     color-scheme: light;
     --bg: #f2f4fa; --panel: #ffffff; --panel2: #eef1f9; --line: #d3d9ea; --text: #14203d; --muted: #5a6990;
-    --accent: #0a7fa5; --accent2: #5b3fd6; --ok: #138a5a; --warn: #a96b00; --bad: #c92f2f;
+    --accent: #0a7fa5; --on-accent: #ffffff; --accent2: #5b3fd6; --ok: #138a5a; --warn: #a96b00; --bad: #c92f2f;
   }
 }
 :root[data-theme="light"] {
     color-scheme: light;
     --bg: #f2f4fa; --panel: #ffffff; --panel2: #eef1f9; --line: #d3d9ea; --text: #14203d; --muted: #5a6990;
-    --accent: #0a7fa5; --accent2: #5b3fd6; --ok: #138a5a; --warn: #a96b00; --bad: #c92f2f;
+    --accent: #0a7fa5; --on-accent: #ffffff; --accent2: #5b3fd6; --ok: #138a5a; --warn: #a96b00; --bad: #c92f2f;
 }
 :root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
@@ -53,7 +53,7 @@ th { color: var(--muted); font-weight: 600; font-size: .75rem; text-transform: u
 tr.click { cursor: pointer; } tr.click:hover td { background: var(--panel2); } tr.sel td { background: var(--panel2); }
 button { padding: .38rem .85rem; border-radius: 7px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); cursor: pointer; font: inherit; }
 button:hover:not(:disabled) { border-color: var(--accent); }
-button.primary { background: var(--accent); border-color: var(--accent); color: #04121a; font-weight: 600; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 button.danger { border-color: var(--bad); color: var(--bad); }
 button:disabled { opacity: .45; cursor: default; }
 input, select, textarea { font: inherit; padding: .35rem .55rem; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); }

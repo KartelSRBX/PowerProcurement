@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from sqlalchemy.orm import Session
 
-from app.ai import load_prompt, make_adapter
+from app.ai import load_prompt, make_adapter, usage
 from app.ai.base import AIAdapter, AIResult, T
 from app.config import Settings
 from app.models import AuditLog
@@ -46,6 +46,8 @@ def run_task(
         )
         session.commit()
         return None, f"AI call failed ({type(exc).__name__}); the template was used instead"
+    usage.record(session, result)
+    session.commit()
     if result.parsed.confidence < settings.ai_confidence_threshold:
         return None, (
             f"AI was not sure enough ({result.parsed.confidence:.0%} confidence, "

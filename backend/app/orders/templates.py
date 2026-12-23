@@ -1,4 +1,5 @@
 from app.company import DEMO_SIGN
+from app.money import money
 from app.rfq.templates import ItemLine, fmt_qty
 
 
@@ -15,7 +16,7 @@ def po_letter(
     ref: str,
     sign: str = DEMO_SIGN,
 ):
-    amount = f"{total:,.2f} {currency}"
+    amount = f"{money(total, lang)} {currency}"
     if lang == "sr":
         return (
             f"Narudžbenica [{ref}]",

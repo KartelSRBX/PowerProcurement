@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { tb, tr, trn } from "../../lib/i18n";
-import { api, eur } from "../../lib/api";
+import { api, eur, dec } from "../../lib/api";
 import { AiOff, aiTag } from "../../lib/ai";
 import { MailTo } from "../../lib/mail";
 
@@ -112,7 +112,7 @@ export function ReplyPanel({ id, who, ai, d, act, post }: Ctx) {
             {items.map((i) => <tr key={i.id}><td>{i.description}</td><td>{i.quantity} {i.unit}</td>
               <td><input type="number" min={0} style={{ width: "7rem" }} value={lines[i.id]?.unit_price ?? ""} onChange={(e) => setLine(i.id, "unit_price", e.target.value)} /></td>
               <td><input type="number" min={0} style={{ width: "6rem" }} value={lines[i.id]?.moq ?? ""} onChange={(e) => setLine(i.id, "moq", e.target.value)} /></td></tr>)}</tbody></table>
-          {priced.length > 0 && <p className="muted">{trn("Sum of the lines: {0} {1}.", linesSum.toFixed(2), form.currency)}{priced.length < items.length ? ` ${tr("Items without a price make this offer incomplete.")}` : ""}{Math.abs(linesSum - Number(form.total_price)) > 0.01 * linesSum ? ` ${tr("It differs from the total above.")}` : ""}
+          {priced.length > 0 && <p className="muted">{trn("Sum of the lines: {0} {1}.", dec(linesSum, 2), form.currency)}{priced.length < items.length ? ` ${tr("Items without a price make this offer incomplete.")}` : ""}{Math.abs(linesSum - Number(form.total_price)) > 0.01 * linesSum ? ` ${tr("It differs from the total above.")}` : ""}
             {" "}<button onClick={() => set("total_price", linesSum.toFixed(2))}>{tr("Use as total")}</button></p>}
         </details>
         {(rep.payment_terms || rep.warranty || rep.valid_until) && <p className="muted">{[rep.payment_terms && tr("terms: {0}", rep.payment_terms), rep.warranty && tr("warranty: {0}", rep.warranty), rep.valid_until && tr("valid until {0}", rep.valid_until)].filter(Boolean).join(" · ")}</p>}

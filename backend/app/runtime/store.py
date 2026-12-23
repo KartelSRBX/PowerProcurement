@@ -14,6 +14,7 @@ SECRET_KEYS = {"anthropic_api_key"}
 EDITABLE = {
     "ai_provider",
     "ai_model",
+    "ai_monthly_documents",
     "anthropic_api_key",
     "fx_source",
     "fx_rsd_per_eur",
@@ -64,6 +65,7 @@ FLOATS = {
     "xyz_y_max",
 }
 INTS = {
+    "ai_monthly_documents",
     "duty_rate_max_age_days",
     "weight_delivery_history",
     "delivery_history_min_orders",

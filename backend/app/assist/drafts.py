@@ -11,6 +11,7 @@ from app.assist.schemas import LetterDraft
 from app.company import DEMO_SIGN, net_note, sender_name, signature
 from app.config import Settings
 from app.models import AuditLog
+from app.money import money
 from app.orders.templates import invoice_request_letter
 from app.quotes.templates import quote_letter
 from app.rfq.templates import ItemLine, fmt_qty, rfq_letter
@@ -144,7 +145,7 @@ def quote_text(
     lead_days: int,
     ref: str,
 ) -> tuple[str, str, str]:
-    price_text = f"{price:,.2f} {currency}"
+    price_text = f"{money(price, lang)} {currency}"
     subject, body, by = _ai_letter(
         session,
         settings,
@@ -240,7 +241,7 @@ def reminder_text(
     currency: str,
     ref: str,
 ) -> tuple[str, str, str]:
-    price_text = f"{price:,.2f} {currency}"
+    price_text = f"{money(price, lang)} {currency}"
     subject, body, by = _ai_letter(
         session,
         settings,
@@ -274,7 +275,7 @@ def order_confirmation_text(
     lead_days: int,
     ref: str,
 ) -> tuple[str, str, str]:
-    price_text = f"{price:,.2f} {currency}"
+    price_text = f"{money(price, lang)} {currency}"
     subject, body, by = _ai_letter(
         session,
         settings,

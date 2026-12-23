@@ -1,4 +1,5 @@
 from app.company import DEMO_SIGN
+from app.money import money
 from app.rfq.templates import ItemLine, fmt_qty
 
 VALID_DAYS = 14  # the letter and the PDF state the same validity
@@ -19,7 +20,7 @@ def quote_letter(
     net: str = "",
 ) -> tuple[str, str]:
     """`net` is the note that the price is without VAT, from a seller who charges it."""
-    amount = f"{price:,.2f} {currency}{net}"
+    amount = f"{money(price, lang)} {currency}{net}"
     if lang == "sr":
         return (
             f"Ponuda [{ref}]",

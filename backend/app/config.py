@@ -14,6 +14,7 @@ class Settings(BaseSettings):
 
     ai_provider: Literal["mock", "anthropic"] = "mock"
     ai_model: str = "claude-sonnet-5-5"
+    ai_monthly_documents: int = Field(default=200, ge=0, le=1_000_000)  # included in the subscription
     ai_max_tokens: int = 16000  # includes the model's thinking, so a low limit cuts answers off
     ai_confidence_threshold: float = Field(default=0.75, ge=0, le=1)
     anthropic_api_key: str = ""

@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.company import pdf_missing
 from app.config import Settings
 from app.models import CustomerQuote, CustomerRequest, Offer, OfferLine, QuoteFile, RequestItem
+from app.money import money
 from app.quotes.templates import VALID_DAYS
 from app.rfq.templates import fmt_qty
 
@@ -98,12 +99,6 @@ class Line:
     part_number: str | None
     quantity: float | None
     amount: float | None  # without VAT, in the quote's currency; None when the quote has only a total
-
-
-def money(value: float, lang: str, digits: int = 2) -> str:
-    """1.234,50 in Serbian, 1,234.50 in English."""
-    text = f"{value:,.{digits}f}"
-    return text.translate(str.maketrans(",.", ".,")) if lang == "sr" else text
 
 
 def split_amount(total: float, weights: list[float]) -> list[float]:

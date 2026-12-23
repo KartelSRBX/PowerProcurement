@@ -20,7 +20,7 @@ GOOD = {
     "customer_answer": {"kind": "counter", "price": 2700, "currency": "EUR"},
     "quote_draft": {
         "subject": "Ponuda [PP-00077]",
-        "body": "25 x Raspberry Pi 5 8GB\n25 x napajanje 27W USB-C\nUkupno 2,890.00 EUR, rok 14 dana.",
+        "body": "25 x Raspberry Pi 5 8GB\n25 x napajanje 27W USB-C\nUkupno 2.890,00 EUR, rok 14 dana.",
     },
 }
 

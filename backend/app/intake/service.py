@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.ai import load_prompt, needs_human
+from app.ai import load_prompt, needs_human, usage
 from app.ai.base import AIAdapter
 from app.config import Settings
 from app.intake.mailbox import InboundEmail
@@ -29,6 +29,8 @@ def intake_email(
         },
         ParsedRequest,
     )
+    if settings.ai_provider == "anthropic":  # a recorded demo answer costs nothing
+        usage.record(session, result)
     if not result.parsed.is_request:
         status = "not_request"
     elif needs_human(result, settings.ai_confidence_threshold):

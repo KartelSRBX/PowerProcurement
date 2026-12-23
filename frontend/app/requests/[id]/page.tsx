@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dateLocale, tb, tr, trn } from "../../lib/i18n";
-import { api, eur } from "../../lib/api";
+import { api, eur, dec } from "../../lib/api";
 import { MailTo } from "../../lib/mail";
 import { usePerson } from "../../lib/person";
 import { AiOff, aiTag, useAi } from "../../lib/ai";
@@ -111,7 +111,7 @@ export default function RequestPage() {
 
       <section><h2>{tr("Steps 6-7 · Customer quote and outcome")}</h2>
         {d.quotes.map((q: any) => <div className="letter" key={q.id}>
-          <div className="row"><b>{trn("Quote #{0}: {1} {2}", q.id, eur(q.price), q.currency)}</b><span className="tag">{trn("markup {0}%", (q.markup * 100).toFixed(1))}</span><span className="tag">{trn("cost {0} EUR", eur(q.cost_eur))}</span><span className="tag">{tb(q.status)}</span>{aiTag(q.drafted_by)}
+          <div className="row"><b>{trn("Quote #{0}: {1} {2}", q.id, eur(q.price), q.currency)}</b><span className="tag">{trn("markup {0}%", dec(q.markup * 100, 1))}</span><span className="tag">{trn("cost {0} EUR", eur(q.cost_eur))}</span><span className="tag">{tb(q.status)}</span>{aiTag(q.drafted_by)}
             {q.price_eur < q.cost_eur && <span className="err">{tr("below cost")}</span>}</div>
           {q.status === "draft" ? <>
             <textarea defaultValue={q.body} onBlur={(e) => e.target.value !== q.body && act(() => api(`/quotes/${q.id}`, { method: "PATCH", json: { body: e.target.value } }))} />

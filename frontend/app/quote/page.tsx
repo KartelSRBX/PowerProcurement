@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { tb, tr, trn } from "../lib/i18n";
-import { api, eur } from "../lib/api";
+import { api, eur, dec } from "../lib/api";
 import { MailTo } from "../lib/mail";
 import { usePerson } from "../lib/person";
 
@@ -90,7 +90,7 @@ function Inner() {
               <input type="range" min={-10} max={60} value={markup} onChange={(e) => setMarkup(Number(e.target.value))} />
               <select value={cur} onChange={(e) => setCur(e.target.value)}><option>EUR</option><option>RSD</option><option>USD</option></select>
             </div>
-            {hint && hint.markup != null && (<p className="muted">{trn("History suggests about {0}% (expected win rate {1}%, based on {2}, {3} quotes).", (hint.markup * 100).toFixed(1), (hint.win_rate * 100).toFixed(0), tb(hint.basis), hint.n_segment)}{" "}<button onClick={() => setMarkup(Math.round(hint.markup * 1000) / 10)}>{trn("Use {0}%", (hint.markup * 100).toFixed(1))}</button>{" "}
+            {hint && hint.markup != null && (<p className="muted">{trn("History suggests about {0}% (expected win rate {1}%, based on {2}, {3} quotes).", dec(hint.markup * 100, 1), dec(hint.win_rate * 100, 0), tb(hint.basis), hint.n_segment)}{" "}<button onClick={() => setMarkup(Math.round(hint.markup * 1000) / 10)}>{trn("Use {0}%", dec(hint.markup * 100, 1))}</button>{" "}
                 <Link href="/pricing">{tr("details")}</Link></p>)}
             {!prev && <p className="muted">{tr("Pick a supplier offer on the left.")}</p>}
             {prev && (<>
@@ -111,7 +111,7 @@ function Inner() {
             {d.quotes.length === 0 && <p className="muted">{tr("No drafts yet.")}</p>}
             {d.quotes.map((q: any) => (
               <div className="letter" key={q.id}>
-                <div className="row"><b>{trn("Quote #{0}: {1} {2}", q.id, eur(q.price), q.currency)}</b><span className="tag">{trn("markup {0}%", (q.markup * 100).toFixed(1))}</span><span className="tag">{trn("cost {0} EUR", eur(q.cost_eur))}</span>
+                <div className="row"><b>{trn("Quote #{0}: {1} {2}", q.id, eur(q.price), q.currency)}</b><span className="tag">{trn("markup {0}%", dec(q.markup * 100, 1))}</span><span className="tag">{trn("cost {0} EUR", eur(q.cost_eur))}</span>
                   <span className={`tag ${q.status === "sent" ? "ok" : q.status === "rejected" ? "bad" : "warn"}`}>{q.status === "draft" ? tr("draft") : q.status === "sent" ? tr("sent") : tr("rejected")}</span></div>
                 {q.status === "draft" ? (<>
                     <div className="muted">{trn("Subject: {0}", q.subject)}</div>

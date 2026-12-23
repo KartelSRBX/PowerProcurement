@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.ai import usage
 from app.company import pdf_missing, valid_pib
 from app.config import Settings, get_settings
 from app.db import get_session
@@ -21,6 +22,11 @@ class AiIn(BaseModel):
     model: str
     api_key: str | None = None  # empty or missing keeps the saved key
     clear_key: bool = False
+
+
+class AiLimitIn(BaseModel):
+    changed_by: str
+    monthly_documents: int = Field(ge=0, le=1_000_000)
 
 
 class FxIn(BaseModel):
@@ -165,6 +171,7 @@ def _view(session: Session, base: Settings) -> dict:
             "bank_days": eff.second_bank_days,
             "legal_red": bool(eff.second_legal_red),
         },
+        "ai_usage": usage.this_month(session, eff),
         "company": {
             "name": eff.company_name,
             "address": eff.company_address,
@@ -226,6 +233,20 @@ def save_ai(body: AiIn, session: Session = Depends(get_session), settings: Setti
         if body.provider == "anthropic" and not has_key:
             raise store.SettingsError("save an API key first, or choose the mock provider")
         store.save(session, settings, body.changed_by, values)
+        store.apply(session, settings)
+    except store.SettingsError as exc:
+        session.rollback()
+        raise _bad(exc) from exc
+    return _view(session, settings)
+
+
+@router.put("/ai/limit")
+def save_ai_limit(
+    body: AiLimitIn, session: Session = Depends(get_session), settings: Settings = Depends(get_settings)
+):
+    """How many documents a month the subscription includes. Work above it goes on and is counted."""
+    try:
+        store.save(session, settings, body.changed_by, {"ai_monthly_documents": body.monthly_documents})
         store.apply(session, settings)
     except store.SettingsError as exc:
         session.rollback()

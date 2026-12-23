@@ -1279,4 +1279,10 @@ export const SR_SERVER: Record<string, string> = {
   "less": "manji",
   "The content and the 1 April 2026 date are from KPMG ({0}), not from the rulebook text.": "Sadržaj i datum 1. april 2026. su iz izvora KPMG ({0}), a ne iz teksta pravilnika.",
   "The effective dates are from KPMG ({0}), not from the rulebook text. The preliminary VAT return date (after 31 Dec 2026) is secondary.": "Datumi stupanja na snagu su iz izvora KPMG ({0}), a ne iz teksta pravilnika. Datum za preliminarnu PDV prijavu (posle 31. 12. 2026) je iz sekundarnog izvora.",
+  "reliability": "pouzdanost",
+  "Document limit saved.": "Ograničenje broja dokumenata je sačuvano.",
+  "Documents read by AI": "Dokumenti koje je pročitao AI",
+  "{0} of {1} documents used this month": "iskorišćeno dokumenata ovog meseca: {0} od {1}",
+  "{0} document(s) over the {1} included this month": "dokumenata preko mesečnog paketa od {1}: {0}",
+  "The AI keeps working above the limit; the extra documents are settled separately.": "AI nastavlja da radi i preko ograničenja; dodatni dokumenti se obračunavaju posebno.",
 };

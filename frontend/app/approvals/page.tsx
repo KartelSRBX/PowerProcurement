@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { tb, tr, trn } from "../lib/i18n";
-import { api, eur, fmtDate } from "../lib/api";
+import { api, eur, fmtDate, dec } from "../lib/api";
 import { MailTo } from "../lib/mail";
 import { usePerson } from "../lib/person";
 import { ChangesVsTemplate } from "../components/ReviewHints";
@@ -83,7 +83,7 @@ export default function Approvals() {
               <div className="pane-h">
                 <div style={{ fontWeight: 700 }}>{cur.subject}</div>
                 <div className="muted">{trn("To: {0} · language {1} ·", cur.counterparty, cur.language)}{" "}<Link href={`/requests/${cur.request_id}`}>{trn("request #{0}", cur.request_id)}</Link></div>
-                {cur.quote && <div className="row" style={{ marginBottom: 0 }}><span className="tag">{trn("price {0} {1}", eur(cur.quote.price), cur.quote.currency)}</span><span className="tag">{trn("cost {0} EUR", eur(cur.quote.cost_eur))}</span><span className="tag">{trn("markup {0}%", (cur.quote.markup * 100).toFixed(1))}</span></div>}
+                {cur.quote && <div className="row" style={{ marginBottom: 0 }}><span className="tag">{trn("price {0} {1}", eur(cur.quote.price), cur.quote.currency)}</span><span className="tag">{trn("cost {0} EUR", eur(cur.quote.cost_eur))}</span><span className="tag">{trn("markup {0}%", dec(cur.quote.markup * 100, 1))}</span></div>}
                 {cur.warnings.map((w: string) => <div key={w} className="err">{w}</div>)}
               </div>
               <div className="pane-b">

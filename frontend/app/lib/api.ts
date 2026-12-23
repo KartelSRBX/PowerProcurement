@@ -16,6 +16,7 @@ export async function api<T = any>(path: string, init?: RequestInit & { json?: u
 }
 
 export const eur = (n: number) => n.toLocaleString(numLocale(), { maximumFractionDigits: 2 });
+export const dec = (n: number, digits = 1) => n.toLocaleString(numLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export const fmtDate = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleString(dateLocale(), { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";

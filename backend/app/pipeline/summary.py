@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai import usage
 from app.config import Settings
 from app.crm import service as crm
 from app.models import (
@@ -246,6 +247,20 @@ def _duplicates(session: Session) -> dict:
     )
 
 
+def _ai_documents(session: Session, settings: Settings) -> dict:
+    """Only when the month's documents are near the limit or over it."""
+    u = usage.this_month(session, settings)
+    rows = []
+    if u["state"] == "over":
+        rows = [
+            _line(f"{u['over']} document(s) over the {u['limit']} included this month", "/settings", "bad")
+        ]
+    elif u["state"] == "near":
+        rows = [_line(f"{u['documents']} of {u['limit']} documents used this month", "/settings")]
+    note = "The AI keeps working above the limit; the extra documents are settled separately."
+    return _section("ai_documents", "Documents read by AI", "/settings", rows, note if rows else "")
+
+
 def daily(session: Session, settings: Settings, today: date | None = None) -> dict:
     today = today or date.today()
     ordered = _open_requests(session)
@@ -261,6 +276,7 @@ def daily(session: Session, settings: Settings, today: date | None = None) -> di
         _invoices(session, settings),
         _rechecks(session, settings, today),
         _duplicates(session),
+        _ai_documents(session, settings),
     ]
     return {
         "date": today.isoformat(),

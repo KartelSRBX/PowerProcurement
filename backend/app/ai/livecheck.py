@@ -25,6 +25,7 @@ from app.assist.schemas import CustomerAnswer, Narrative, ScoreExplanation, Supp
 from app.config import Settings
 from app.intake.schemas import ParsedRequest
 from app.legal.schemas import ContractReview
+from app.models import AuditLog
 from app.rfq.templates import ItemLine
 
 ITEMS = [ItemLine("Raspberry Pi 5 8GB", 25, "SC1112"), ItemLine("napajanje 27W USB-C", 25, None)]
@@ -146,7 +147,7 @@ READING: list[tuple[str, dict[str, str], type[BaseModel], Callable]] = [
         {
             "currency": "EUR",
             "price": "2,890.00",
-            "quote": "Ukupna cena: 2,890.00 EUR (bez PDV-a)",
+            "quote": "Ukupna cena: 2.890,00 EUR (bez PDV-a)",
             "text": "Hvala na ponudi. Imamo jeftiniju, ako možete 2.700,00 EUR odmah poručujemo.",
         },
         CustomerAnswer,
@@ -271,7 +272,7 @@ def run_checks(adapter: AIAdapter, settings: Settings, only: str | None = None, 
                 t, db = time.monotonic(), NoDatabase()
                 watch.last = None
                 _subject, _body, by = _letters(settings, db)[step]()
-                logged = next((str(x.payload.get("error")) for x in db.logs), by)
+                logged = next((str(x.payload.get("error")) for x in db.logs if isinstance(x, AuditLog)), by)
                 note(step, t, "" if by.startswith("AI ") else logged)
     finally:
         set_adapter_factory(None)

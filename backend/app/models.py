@@ -982,3 +982,19 @@ class ChecklistProgress(Base):
     note: Mapped[str] = mapped_column(String(300), nullable=False, default="")
     set_by: Mapped[str] = mapped_column(String(128), nullable=False)
     set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AiUsage(Base):
+    """One answered AI call: what kind of work it was and how many tokens it took, not what was read."""
+
+    __tablename__ = "ai_usage"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
+    prompt: Mapped[str] = mapped_column(String(64), nullable=False)
+    model: Mapped[str] = mapped_column(String(128), nullable=False)
+    is_document: Mapped[bool] = mapped_column(nullable=False)
+    input_tokens: Mapped[int] = mapped_column(nullable=False, default=0)
+    output_tokens: Mapped[int] = mapped_column(nullable=False, default=0)

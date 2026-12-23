@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { tb, tr, trn } from "../lib/i18n";
-import { api, fmtDate } from "../lib/api";
+import { api, fmtDate, dec } from "../lib/api";
 import { usePerson } from "../lib/person";
+import { AiUsage } from "./AiUsage";
 import { CompanyPanel, MailPanel } from "./Company";
 import { Duties } from "./Duties";
 import { UsersPanel } from "./Users";
@@ -128,6 +129,7 @@ export default function Settings() {
         </div>
         <p className="muted">
           {k.set ? tr("A key is set ({0}, ends in {1}).", k.source === "env" ? tr("from the server environment") : tr("saved here"), tb(k.hint)) : tr("No key set.")}{" "}{tr("The key is stored encrypted on the server and is never shown again or sent back to the browser. If you move the database to another machine, enter the key again.")}</p>
+        <AiUsage d={d} person={person} run={run} saved={(s, text) => { setD(s); setNote({ ok: true, text }); }} />
       </section>
 
       <section>
@@ -143,11 +145,11 @@ export default function Settings() {
           <button className="primary" disabled={!named} onClick={saveFx}>{tr("Save")}</button>
           <button disabled={!named} onClick={refreshFx}>{tr("Fetch from NBS now")}</button>
         </div>
-        <p className="muted">{trn("In use now: 1 EUR = {0} RSD = {1} USD (", d.fx.rsd_per_eur.toFixed(4), d.fx.usd_per_eur.toFixed(4))}{d.fx.source === "nbs" ? tr("NBS, rate date {0}", d.fx.rate_date ?? "–") : tr("manual")}{tr("). With NBS selected the app refreshes the rate about every six hours; if the fetch fails it keeps the last good one.")}</p>
+        <p className="muted">{trn("In use now: 1 EUR = {0} RSD = {1} USD (", dec(d.fx.rsd_per_eur, 4), dec(d.fx.usd_per_eur, 4))}{d.fx.source === "nbs" ? tr("NBS, rate date {0}", d.fx.rate_date ?? "–") : tr("manual")}{tr("). With NBS selected the app refreshes the rate about every six hours; if the fetch fails it keeps the last good one.")}</p>
         {d.fx.history.length > 0 && (<table>
             <thead><tr><th>{tr("Rate date")}</th><th>{tr("RSD per EUR")}</th><th>{tr("USD per EUR")}</th><th>{tr("Fetched")}</th></tr></thead>
             <tbody>{d.fx.history.map((h: any, i: number) => (
-              <tr key={i}><td>{h.rate_date}</td><td className="num">{h.rsd_per_eur.toFixed(4)}</td><td className="num">{h.usd_per_eur.toFixed(4)}</td><td className="muted">{fmtDate(h.fetched_at)}</td></tr>
+              <tr key={i}><td>{h.rate_date}</td><td className="num">{dec(h.rsd_per_eur, 4)}</td><td className="num">{dec(h.usd_per_eur, 4)}</td><td className="muted">{fmtDate(h.fetched_at)}</td></tr>
             ))}</tbody>
           </table>)}
       </section>

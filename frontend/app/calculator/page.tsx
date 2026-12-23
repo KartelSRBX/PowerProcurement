@@ -66,7 +66,7 @@ function Inner() {
       if (offer && d.saved) { fill(d.saved.inputs); setSaved(d.saved); }
       else {
         if (offer) { setCurrency(d.currency); setIncoterm(d.incoterm ?? ""); }
-        setRows(d.lines.map((l: any, i: number) => ({ ...blank(i + 1), description: l.description, quantity: String(l.quantity), unit_price: l.unit_price == null ? "" : String(l.unit_price) })));
+        setRows(d.lines.map((l: any, i: number) => ({ ...blank(i + 1), description: tb(l.description), quantity: String(l.quantity), unit_price: l.unit_price == null ? "" : String(l.unit_price) })));
       }
       setNotes(d.notes);
     } catch (e: any) { setErr(e.message); }
@@ -135,7 +135,7 @@ function Inner() {
           <select value={rid} onChange={(e) => { setRid(e.target.value); setOfferId(""); }}><option value="">{tr("no request, type the items")}</option>
             {reqs.map((r) => <option key={r.id} value={r.id}>#{r.id} · {r.sender} · {r.subject}</option>)}</select>
           {draft && <select value={offerId} onChange={(e) => setOfferId(e.target.value)}><option value="">{tr("items only")}</option>
-            {draft.offers.map((o: any) => <option key={o.id} value={o.id}>{o.supplier} · {o.total_price} {o.currency}</option>)}</select>}
+            {draft.offers.map((o: any) => <option key={o.id} value={o.id}>{o.supplier} · {eur(o.total_price)} {o.currency}</option>)}</select>}
           {rid && <Link href={`/requests/${rid}`}>{tr("request pipeline")}</Link>}
         </div>
         {notes.map((n) => <div key={n} className="muted">{n}</div>)}
