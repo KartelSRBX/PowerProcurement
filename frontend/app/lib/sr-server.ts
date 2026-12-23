@@ -1285,4 +1285,5 @@ export const SR_SERVER: Record<string, string> = {
   "{0} of {1} documents used this month": "iskorišćeno dokumenata ovog meseca: {0} od {1}",
   "{0} document(s) over the {1} included this month": "dokumenata preko mesečnog paketa od {1}: {0}",
   "The AI keeps working above the limit; the extra documents are settled separately.": "AI nastavlja da radi i preko ograničenja; dodatni dokumenti se obračunavaju posebno.",
+  "template": "šablon",
 };

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { numLocale, tb, tr, trn } from "../lib/i18n";
-import { api, eur, fmtDate } from "../lib/api";
+import { api, dec, eur, fmtDate } from "../lib/api";
 import { usePerson } from "../lib/person";
 
 type Row = { key: number; description: string; quantity: string; unit_price: string; hs_code: string; duty_pct: string; vat_pct: string; hint?: any; choices?: any[]; hintErr?: string };
@@ -155,7 +155,7 @@ function Inner() {
               <td><input aria-label={tr("unit price")} style={{ width: "6rem" }} inputMode="decimal" value={r.unit_price} onChange={(e) => set(r.key, { unit_price: e.target.value })} /></td>
               <td><span className="row" style={{ margin: 0 }}><input aria-label={tr("tariff code")} style={{ width: "8rem" }} placeholder="8517 13" value={r.hs_code} onChange={(e) => set(r.key, { hs_code: e.target.value, hint: undefined, choices: undefined, hintErr: undefined })} />
                 <button disabled={!r.hs_code.trim()} onClick={() => lookup(r)}>{tr("Find duty")}</button></span>
-                {r.hintErr && <div className="err">{r.hintErr}</div>}
+                {r.hintErr && <div className="err">{tb(r.hintErr)}</div>}
                 {r.choices && <div className="muted">{r.choices.length >= 12 ? tr("12 or more lines start with this; narrow the code or pick one:") : tr("pick the tariff line:")}
                   {r.choices.map((c: any) => <div key={c.code}><button onClick={() => pick(r.key, c.code)}>{c.code_text}</button> {c.description}</div>)}</div>}
                 {r.hint && <div className="muted">{r.hint.description}<br />{tr("general")}{" "}{r.hint.applicable.mfn.rate != null ? <button onClick={() => set(r.key, { duty_pct: String(r.hint.applicable.mfn.rate) })}>{trn("use {0}", pct(r.hint.applicable.mfn.rate))}</button> : <b>{tb(r.hint.applicable.mfn.text) || tr("see the tariff line")}</b>}
@@ -206,17 +206,17 @@ function Result({ res }: { res: any }) {
       <h3>{tr("Result")}{" "}{res.complete ? <span className="tag ok">{tr("all figures given")}</span> : <span className="tag warn">{tr("incomplete: a lower bound")}</span>}</h3>
       {t.included_by_seller.length > 0 && <p className="muted">{trn("The supplier’s price ({0}) already includes: {1}.", res.incoterm, t.included_by_seller.map((x: string) => tb(x)).join(", "))}</p>}
       {res.you_pay && <div className="letter" data-testid="you-pay">
-        <b>{res.you_pay.summary}</b>
+        <b>{tb(res.you_pay.summary)}</b>
         <table style={{ marginTop: ".4rem" }}><tbody>{res.you_pay.lines.map((l: any) => <tr key={l.key}>
-          <td>{l.short}</td><td>{l.pays === "you" ? <span className="tag warn">{tr("you pay")}</span> : <span className="tag ok">{tr("in the price")}</span>}</td><td className="muted">{tb(l.text)}</td></tr>)}</tbody></table>
-        <div className="muted">{res.you_pay.watch}</div>
-        <div className="muted">{res.you_pay.source}</div>
+          <td>{tb(l.short)}</td><td>{l.pays === "you" ? <span className="tag warn">{tr("you pay")}</span> : <span className="tag ok">{tr("in the price")}</span>}</td><td className="muted">{tb(l.text)}</td></tr>)}</tbody></table>
+        <div className="muted">{tb(res.you_pay.watch)}</div>
+        <div className="muted">{tb(res.you_pay.source)}</div>
       </div>}
-      {res.warnings.length > 0 && <ul>{res.warnings.map((w: string) => <li key={w} className="muted">{w}</li>)}</ul>}
+      {res.warnings.length > 0 && <ul>{res.warnings.map((w: string) => <li key={w} className="muted">{tb(w)}</li>)}</ul>}
       <table>
         <thead><tr><th>{tr("Item")}</th><th>{tr("Share")}</th><th>{tr("Goods, EUR")}</th><th>{tr("Customs value")}</th><th>{tr("Duty")}</th><th>{tr("Landed cost")}</th><th>{tr("Per unit")}</th><th>{tr("VAT")}</th><th>{tr("Cash out")}</th></tr></thead>
         <tbody>{res.lines.map((l: any, i: number) => (
-          <tr key={i}><td>{l.description}</td><td className="num">{l.share_pct}%</td><td className="num">{eur(l.value_eur)}</td><td className="num">{eur(l.result.customs_value_eur)}</td>
+          <tr key={i}><td>{l.description}</td><td className="num">{dec(l.share_pct, 1)}%</td><td className="num">{eur(l.value_eur)}</td><td className="num">{eur(l.result.customs_value_eur)}</td>
             <td className="num">{eur(l.result.duty_eur)}</td><td className="num"><b>{eur(l.result.landed_cost_eur)}</b></td><td className="num">{eur(l.landed_per_unit_eur)}</td>
             <td className="num">{eur(l.result.vat_eur)}</td><td className="num">{eur(l.result.cash_out_eur)}</td></tr>))}
           <tr><td><b>{tr("Total")}</b></td><td /><td className="num">{eur(res.lines.reduce((s: number, l: any) => s + l.value_eur, 0))}</td><td className="num">{eur(t.customs_value_eur)}</td>

@@ -86,10 +86,10 @@ export function Duties() {
           <div>{trn("General duty: {0}", <b>{open.applicable.mfn.rate != null ? pct(open.applicable.mfn.rate) : tb(open.applicable.mfn.text)}</b>)}{open.applicable.origin && <>{" "}{trn("· for origin {0}:", open.applicable.origin)}{" "}{open.applicable.preferential
               ? <b>{open.applicable.preferential.rate != null ? pct(open.applicable.preferential.rate) : tb(open.applicable.preferential.text)} ({open.applicable.preferential.agreement})</b>
               : tr("no agreement rate, the general duty applies")}</>}</div>
-          {open.applicable.notes.map((n: string) => <div key={n} className="muted">{n}</div>)}
+          {open.applicable.notes.map((n: string) => <div key={n} className="muted">{tb(n)}</div>)}
           <table><thead><tr><th>{tr("Agreement")}</th><th>{tr("Rate")}</th></tr></thead><tbody>
             {Object.entries(open.agreements).map(([k, v]) => <tr key={k}><td>{k}</td><td>{pct(v)}</td></tr>)}</tbody></table>
-          <p className="muted">{open.source}{open.rate_date ? ` ${tr("· from {0}", open.rate_date)}` : ""}</p>
+          <p className="muted">{tb(open.source)}{open.rate_date ? ` ${tr("· from {0}", open.rate_date)}` : ""}</p>
         </div>}
       </>}
 

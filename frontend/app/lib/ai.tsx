@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { tr, trn } from "./i18n";
+import { tb, tr, trn } from "./i18n";
 import { api } from "./api";
 
 /** True when a provider and key are set, so the AI buttons will do something. */
@@ -21,4 +21,4 @@ export function AiOff({ what }: { what: string }) {
   return <span className="muted">{trn("AI is off: {0}", what)}{" "}<Link href="/settings">{tr("Add a key in Settings")}</Link>{" "}{tr("to switch it on.")}</span>;
 }
 
-export const aiTag = (by?: string | null) => (by ? <span className={`tag ${by.startsWith("AI") ? "acc" : ""}`} title={tr("who wrote the first version of this text")}>{by}</span> : null);
+export const aiTag = (by?: string | null) => (by ? <span className={`tag ${by.startsWith("AI") ? "acc" : ""}`} title={tr("who wrote the first version of this text")}>{tb(by)}</span> : null);

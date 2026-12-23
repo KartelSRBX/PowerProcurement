@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { tb, tr, trn } from "../lib/i18n";
-import { api, eur } from "../lib/api";
+import { api, dec, eur } from "../lib/api";
 
 const sign = (n: number | null) => (n == null ? "-" : `${n > 0 ? "+" : ""}${eur(n)}`);
 
@@ -26,11 +26,11 @@ export default function Savings() {
         <table><thead><tr><th>{tr("Order")}</th><th>{tr("Supplier")}</th><th>{tr("Baseline")}</th><th>{tr("Agreed")}</th><th>{tr("Negotiated")}</th><th>{tr("Invoice")}</th><th>{tr("Realized")}</th></tr></thead><tbody>
           {d.rows.map((r: any) => <tr key={r.order_id}>
             <td><Link href={`/requests/${r.request_id}`}>{trn("PO #{0}", r.order_id)}</Link></td><td>{r.supplier}</td>
-            <td className="num">{eur(r.baseline_eur)}<div className="muted">{r.basis_label}{r.note && `: ${tb(r.note)}`}</div></td>
+            <td className="num">{eur(r.baseline_eur)}<div className="muted">{tb(r.basis_label)}{r.note && `: ${tb(r.note)}`}</div></td>
             <td className="num">{eur(r.negotiated_eur)}</td>
-            <td className={`num ${r.negotiated_saving_eur < 0 ? "bad" : ""}`}>{sign(r.negotiated_saving_eur)}<div className="muted">{r.negotiated_saving_pct}%</div></td>
+            <td className={`num ${r.negotiated_saving_eur < 0 ? "bad" : ""}`}>{sign(r.negotiated_saving_eur)}<div className="muted">{dec(r.negotiated_saving_pct, 1)}%</div></td>
             <td>{r.invoice_number ? <>{r.invoice_number}<div className="muted">{eur(r.invoiced_eur)} · {r.invoice_state}{r.invoice_differs && ` ${tr("(differs from the order)")}`}</div></> : <span className="muted">{tr("none")}</span>}</td>
-            <td className={`num ${r.realized_saving_eur != null && r.realized_saving_eur < 0 ? "bad" : ""}`}>{r.realized_saving_eur == null ? <span className="muted">{tr("not yet")}</span> : <>{sign(r.realized_saving_eur)}<div className="muted">{r.realized_saving_pct}%</div></>}</td></tr>)}</tbody></table>}
+            <td className={`num ${r.realized_saving_eur != null && r.realized_saving_eur < 0 ? "bad" : ""}`}>{r.realized_saving_eur == null ? <span className="muted">{tr("not yet")}</span> : <>{sign(r.realized_saving_eur)}<div className="muted">{dec(r.realized_saving_pct, 1)}%</div></>}</td></tr>)}</tbody></table>}
     </>
   );
 }

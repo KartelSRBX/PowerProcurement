@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { tb, tr, trn } from "../lib/i18n";
-import { api, fmtDate } from "../lib/api";
+import { api, dec, fmtDate } from "../lib/api";
 
 export const TIERS = ["vendor", "distributor", "sub_distributor", "reseller"];
 export const STATUSES = ["new", "approved", "preferred", "on_hold"];
@@ -102,7 +102,7 @@ export function ChecksPanel({ d, person, run, reopen }: { d: any; person: string
   );
 }
 
-const pc = (v: number | null | undefined) => (v == null ? tr("no data") : `${v}%`);
+const pc = (v: number | null | undefined) => (v == null ? tr("no data") : `${dec(v, 1)}%`);
 const sign = (n: number | null | undefined) => (n == null ? "-" : n > 0 ? `+${n}` : String(n));
 
 /** How the supplier has actually delivered, from the delivery records of its orders. */

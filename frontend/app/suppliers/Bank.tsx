@@ -76,7 +76,7 @@ export function BankPanel({ supplierId, person }: { supplierId: number; person: 
       {p && <div className="letter" data-testid="bank-pending">
         <div className="row"><b>{tr("Waiting for a second person")}</b><span>{p.holder} · {group(p.account)}{p.bank_name ? ` · ${p.bank_name}` : ""}</span></div>
         <div className="muted">{trn("Proposed by {0} ({1}). Call on {2} by {3} to {4}; number from: {5}{6}.", p.proposed_by, tb(p.reason), p.callback_on, p.callback_by, p.callback_person, p.callback_source_label, p.callback_note ? ` (${p.callback_note})` : "")}</div>
-        {p.warnings.map((w: string, i: number) => <div key={i} className="err">⚠ {w}</div>)}
+        {p.warnings.map((w: string, i: number) => <div key={i} className="err">⚠ {tb(w)}</div>)}
         <div className="row">
           <input placeholder={tr("comment (required to reject)")} style={{ flex: 1 }} value={comment} onChange={(e) => setComment(e.target.value)} />
           <button className="primary" disabled={!named || person.trim().toLowerCase() === p.proposed_by.trim().toLowerCase()} title={tr("A different person than the one who proposed it")} onClick={() => decide(p.id, true)}>{tr("Approve")}</button>

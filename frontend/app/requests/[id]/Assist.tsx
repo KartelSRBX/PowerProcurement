@@ -90,8 +90,8 @@ export function ReplyPanel({ id, who, ai, d, act, post }: Ctx) {
       {msg && <p className="muted">{msg}</p>}
       {rep && <>
         {rep.text?.startsWith("[File:") && <details><summary className="muted">{tr("Text read from the file (check it against the file)")}</summary><pre className="muted" style={{ whiteSpace: "pre-wrap", maxHeight: "14rem", overflow: "auto" }}>{tb(rep.text)}</pre></details>}
-        {rep.warnings?.map((w: string) => <div key={w} className="err">{w}</div>)}
-        {rep.problems?.map((w: string) => <div key={w} className="warn-note">{w}</div>)}
+        {rep.warnings?.map((w: string) => <div key={w} className="err">{tb(w)}</div>)}
+        {rep.problems?.map((w: string) => <div key={w} className="warn-note">{tb(w)}</div>)}
         {rep.missing?.length > 0 && <p className="muted">{trn("Still missing from the answer: {0}. The follow-up section below can ask for it.", rep.missing.map((x: string) => tb(x)).join("; "))}</p>}
         <div className="row">
           <label>{tr("Total price")}{" "}<input type="number" style={{ width: "8rem" }} value={form.total_price} onChange={(e) => set("total_price", e.target.value)} /></label>
@@ -143,7 +143,7 @@ export function Comparison({ id, offers }: { id: string; offers: number }) {
         <tr><td><b>{tr("Total, EUR")}</b></td>{c.offers.map((o: any) => <td key={o.offer_id}><b>{eur(o.total_eur)}</b></td>)}</tr>
         <tr><td>{tr("Terms")}</td>{c.offers.map((o: any) => <td key={o.offer_id} className="muted">{[o.incoterm && `${o.incoterm}${o.incoterm_place ? " " + o.incoterm_place : ""}`, o.payment_days != null && tr("pay in {0} d", o.payment_days), tr("{0} d lead", o.lead_time_days)].filter(Boolean).join(" · ")}</td>)}</tr>
         <tr><td>{tr("Can be compared?")}</td>{c.offers.map((o: any) => <td key={o.offer_id}>{o.comparable ? tr("yes") : <span className="err">{tr("no")}</span>}
-          {[...o.not_comparable, ...o.notes].map((n: string) => <div key={n} className="muted">{n}</div>)}</td>)}</tr>
+          {[...o.not_comparable, ...o.notes].map((n: string) => <div key={n} className="muted">{tb(n)}</div>)}</td>)}</tr>
       </tbody></table>
       <p className="muted">{tr("Unit prices are in EUR at the demo rates in Settings. The ✓ marks the lowest price among offers that can be compared; offers that cannot are never marked.")}</p>
     </>}

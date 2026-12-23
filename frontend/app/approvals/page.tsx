@@ -67,8 +67,8 @@ export default function Approvals() {
               <div className="s">{r.subject}</div>
               <div className="f">{r.counterparty}</div>
               <div className="row" style={{ margin: ".2rem 0 0" }}>
-                <span className="tag acc">{tb(KIND[r.kind])}</span>{r.drafted_by?.startsWith("AI") && <span className="tag">{r.drafted_by}</span>}
-                {r.warnings.map((w: string) => <span key={w} className="tag bad">{w}</span>)}
+                <span className="tag acc">{tb(KIND[r.kind])}</span>{r.drafted_by?.startsWith("AI") && <span className="tag">{tb(r.drafted_by)}</span>}
+                {r.warnings.map((w: string) => <span key={w} className="tag bad">{tb(w)}</span>)}
                 {mode === "decided" && <span className={`tag ${r.status === "sent" ? "ok" : "bad"}`}>{trn("{0} by {1}", tb(r.status), r.decided_by)}</span>}
                 <span className="muted">{fmtDate(r.at)}</span>
               </div>
@@ -84,7 +84,7 @@ export default function Approvals() {
                 <div style={{ fontWeight: 700 }}>{cur.subject}</div>
                 <div className="muted">{trn("To: {0} · language {1} ·", cur.counterparty, cur.language)}{" "}<Link href={`/requests/${cur.request_id}`}>{trn("request #{0}", cur.request_id)}</Link></div>
                 {cur.quote && <div className="row" style={{ marginBottom: 0 }}><span className="tag">{trn("price {0} {1}", eur(cur.quote.price), cur.quote.currency)}</span><span className="tag">{trn("cost {0} EUR", eur(cur.quote.cost_eur))}</span><span className="tag">{trn("markup {0}%", dec(cur.quote.markup * 100, 1))}</span></div>}
-                {cur.warnings.map((w: string) => <div key={w} className="err">{w}</div>)}
+                {cur.warnings.map((w: string) => <div key={w} className="err">{tb(w)}</div>)}
               </div>
               <div className="pane-b">
                 {cur.quote && <QuotePdf q={cur.quote} id={cur.id} pending={mode === "pending"} sent={cur.status === "sent"} vat={vat} setVat={setVat} />}

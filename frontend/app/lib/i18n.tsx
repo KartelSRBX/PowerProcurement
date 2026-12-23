@@ -65,7 +65,22 @@ export function tb(text: any): any {
   }).filter((p) => p.size > 3).sort((a, b) => b.size - a.size);
   for (const p of patterns) {
     const m = p.re.exec(text);
-    if (m) return p.to.replace(/\{(\d+)\}/g, (_w, n) => tb(m[Number(n) + 1]) ?? "");
+    if (m) return p.to.replace(/\{(\d+)\}/g, (_w, n) => tbList(m[Number(n) + 1] ?? ""));
   }
   return text;
+}
+
+/** A value inside a server text: one text, or a list of known ones. An entry may have a comma of its own
+ *  ("import clearance, duty and taxes"), so the longest one that fits is taken first. */
+function tbList(value: string): string {
+  const parts = value.split(", ");
+  const out: string[] = [];
+  for (let i = 0; i < parts.length;) {
+    let end = parts.length;
+    while (end > i && SR[parts.slice(i, end).join(", ")] === undefined) end--;
+    if (end === i) return tb(value);
+    out.push(SR[parts.slice(i, end).join(", ")]);
+    i = end;
+  }
+  return out.join(", ");
 }
