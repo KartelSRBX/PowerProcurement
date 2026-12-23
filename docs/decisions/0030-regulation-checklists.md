@@ -27,4 +27,6 @@ through the SEF system. The project has no legal text of either loaded, and the 
 
 - Checking the lines against the primary texts (law and regulation, rulebook PDFs) and promoting a line from draft to confirmed.
 - Reminders before a date, or a per-order link to the CBAM threshold.
-- Other regimes (customs declarations, VAT on imports).
+- Other regimes (VAT on imports).
+
+Update, 23.12.2026: customs declarations in SEF are now two lines, read in the adopted law on parlament.gov.rs (primary). Each line can carry its own day of reading.

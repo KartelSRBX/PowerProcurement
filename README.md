@@ -8,7 +8,10 @@ supplier-offer comparison, a customer quote with a markup, and a supplier purcha
 work (reads the email, drafts letters, extracts terms from supplier replies). **A human approves every action
 that leaves the system.** Scoring, prices and margins are plain deterministic code, never AI.
 
-> **Status: working end to end, AI steps not measured yet.** The whole path runs on synthetic data and templates
+> **Status: ready for a pilot, two things not tried live.** The AI steps have not been run against the live Claude API
+> and mail has not been sent or read through a real provider's mailbox; both are tested with stand-ins (a scripted model,
+> a local mail server with encryption). `python -m app.ai.livecheck` and the test letter in Settings are there for the
+> first live run. The panel is in English and Serbian. The whole path runs on synthetic data and templates
 > with **no AI and no outside accounts**: request, suppliers and target prices, letters with approval, offers and
 > scoring, customer quote with markup, outcome, purchase order, invoice request. The AI steps (email parsing,
 > drafting, extraction) have their interfaces, a gold set and an in-app key field, but their accuracy is
@@ -73,7 +76,7 @@ been run against the live API, so read the first real answers critically.
 | 2 | Understanding the request | Turns free text into items, quantities, budget, deadline, country; asks questions where it is unsure | A person confirms the request before anything is sent | Built (accuracy not measured yet) |
 | 3 | Defining the supplier pool | Suggests suppliers the rules did not pick (by meaning, not keywords) and says why each candidate fits | Filters (category, sanctions, checks) are code and still apply; suggestions arrive **unticked**; a person ticks | Built |
 | 4 | Preparing the supplier mailing | Drafts each letter in the supplier's language; also drafts the customer quote text | Code checks the draft (every item and quantity, the exact price) and falls back to the template; a person approves | Built |
-| 5 | Collecting feedback | Reads a supplier answer (pasted, or a PDF / Excel / CSV / text file) into prices, lead time, MOQ, terms and gaps; explains the score table in words | **Code adds up the total**, warns about gaps; a person checks and saves the offer; scoring is code | Built (scanned PDFs without a text layer are not read) |
+| 5 | Collecting feedback | Reads a supplier answer (pasted, or a PDF / Excel / CSV / text file) into prices, lead time, MOQ, terms and gaps, also from a scan or a photo; explains the score table in words | **Code adds up the total**, warns about gaps; a person checks and saves the offer; scoring is code | Built |
 | 6 | Secondary mailing when something is wrong | Writes a precise follow-up for a silent supplier or an answer with gaps | Code decides **who** needs one; the letter waits in **Approvals** | Built |
 | 7 | Invoice requests and the rest of the paperwork | Drafts the invoice request, the order confirmation to the customer, a delivery question to the supplier and a customer reminder; reads the customer's reply into a proposed outcome | A person edits and approves each letter and records the outcome | Built |
 | 8 | Calculations (future) | Suggests customs codes from descriptions, reads supplier proforma and invoice fields, explains a calculation | The calculation itself is deterministic code | AI help planned; the calculation itself is built (the **Calculator** tab) |
@@ -166,10 +169,16 @@ supplier answers** still stands in for real replies so the rest of the flow can 
 
 **Files.** The app first turns the file into plain text and shows it to you under *Text read from the file*, so you can see
 exactly what the model was given. PDF: the text layer of the first 30 pages. Excel: up to 5 sheets, 300 rows and 30 columns each,
-read as values (a formula that was never calculated is empty). CSV and text in UTF-8 or Windows-1250. Limits: 5 MB, about
-19,000 characters of text. Not read: scans and photos (no text layer, there is no OCR), password-protected files, old `.xls`
-(save as `.xlsx`). In each case the app says why and you paste the text or type the numbers instead. With a key set, the file's
+read as values (a formula that was never calculated is empty). CSV and text in UTF-8 or Windows-1250. Limits: 7 MB, about
+19,000 characters of text. Not read: password-protected files, old `.xls` (save as `.xlsx`). In each case the app says why and you paste the text or type the numbers instead. With a key set, the file's
 text is sent to the Claude API like any pasted answer.
+
+**Scans and photos.** A PDF without any text (up to 10 pages) and a photo (JPG, PNG, WebP) go to the model as a picture; this
+needs a key. The model first writes down the text it sees, with `[unreadable]` where it cannot read, and only then fills the
+form, so you can compare its transcript with the paper. The form always carries the warning to compare every number. A photo
+is turned upright, made smaller and stripped of the camera's data (place, time, phone) before it is sent. In a PDF that has both text
+and picture pages only the text is read, and the place of each picture page is marked. See
+[ADR 0032](docs/decisions/0032-scans-and-photos.md).
 
 ![A supplier's Excel file read into the offer form](docs/img/ui/ai-file-upload.png)
 
@@ -264,6 +273,32 @@ terminal while Docker Desktop is running (on Windows, WSL 2 is the usual backend
 > Nothing leaves your machine. All outgoing email goes to Mailpit, the demo data is invented, and AI is off until
 > you paste a key.
 
+### Install for a company
+
+The command above is the demo. For real work use the second compose file, which refuses to start without a database password,
+puts no demo data in, asks everyone to sign in and restarts by itself:
+
+```bash
+cp .env.example .env        # set POSTGRES_PASSWORD (letters and digits)
+docker compose -f docker-compose.yml -f docker-compose.client.yml up -d --build
+```
+
+1. Open http://localhost:3000 **right away** and create the first administrator; until then the page offers it to whoever opens it.
+2. **Settings → Company details**: name, address, PIB, MB, account and whether the company charges VAT. They go on letters and quotes.
+3. **Settings**: the AI key, then the users and their roles.
+4. Mail: fill the `SMTP_*` and `MAIL_*` lines in `.env` (the example is in the file), start again, and send yourself the test
+   letter from **Settings → Outgoing mail**. Start with only your own address in `MAIL_ALLOWED_RECIPIENTS`.
+
+The panel, the API and the demo inbox listen on this machine only. To open the panel to the office put a reverse proxy with
+HTTPS in front of port 3000; `APP_BIND=0.0.0.0` without HTTPS sends passwords unencrypted. One installation serves one company.
+
+**Backup.** Two things: the database, and the key that opens the saved secrets (`APP_SECRET_KEY`, or the `appdata` volume if it is empty).
+
+```bash
+docker compose exec -T db pg_dump -U powerprocurement -Fc powerprocurement > backup.dump
+docker compose exec -T db pg_restore -U powerprocurement -d powerprocurement --clean --if-exists < backup.dump
+```
+
 ## First five minutes
 
 1. Open http://localhost:3000. At the top right, type **your name** in the *Working as* box. Every approval and
@@ -284,7 +319,7 @@ customer has accepted, when the order is above the budget limit, and when the ag
 ## The panel, tab by tab
 
 The left menu has seventeen tabs. The top bar shows server and mail status, the AI state, a **dark / light theme
-switch** (the first visit follows your system, the choice is remembered), a link to Mailpit and the *Working as*
+switch** (the first visit follows your system, the choice is remembered), a **language switch** (English, Serbian), a link to Mailpit and the *Working as*
 name box.
 
 ![Light theme](docs/img/ui/theme-light.png)
@@ -792,7 +827,7 @@ the history window (12 months) and the minimum months are **Settings, ABC / XYZ 
 
 ### Checklists (CBAM and Serbian e-invoicing)
 
-The Checklists page holds 16 **draft** lines for two regulations: the EU carbon border adjustment mechanism (CBAM) and Serbian electronic invoicing (SEF).
+The Checklists page holds 18 **draft** lines for two regulations: the EU carbon border adjustment mechanism (CBAM) and Serbian electronic invoicing (SEF).
 Each line gives its source address, whether the source is primary or secondary, a short quote, the day it was read and a question to check. A date that is
 not from a primary source carries a "check" tag, and what the pages read did not answer says "not found". It is a reading aid, not legal advice, and it
 never blocks or scores anything. A buyer or legal person marks a line done or not applicable (a note is needed) under their name.
@@ -1029,6 +1064,24 @@ would have received.
 
 ![Mailpit](docs/img/ui/mailpit.png)
 
+- **Company details.** Name, address, PIB, MB, account, e-mail, phone and whether the company charges VAT. They sign the letters and head the quote.
+- **Outgoing mail.** Shows whether letters go to the demo inbox or out, through which server and to whom, and sends a test letter.
+- **AI documents this month.** How many documents the AI read against the number included (`AI_MONTHLY_DOCUMENTS`). Above it the
+  work goes on and the extra documents are shown.
+
+### Quote as PDF
+
+An approved quote goes to the customer with a PDF: the seller's details, the customer, items, price without VAT, VAT and total,
+validity and delivery, in the customer's language. The numbers are the ones a person approved; the AI does not touch
+them. A company that does not charge VAT gets a quote that says so instead of a VAT line. See
+[ADR 0031](docs/decisions/0031-ready-for-a-pilot.md).
+
+### Serbian interface
+
+The switch at the top changes the panel, the messages of the server and the number format. Data (names, letters, what the AI wrote)
+stays as it is. The dictionary is `frontend/app/lib/sr.ts` (panel) and `sr-server.ts` (server messages); `npm run lint` fails when
+a text in the panel has no translation.
+
 ## How the numbers are computed
 
 Everything below is code you can read (`backend/app/scoring`, `backend/app/pricing`, `backend/app/quotes`). AI never
@@ -1084,8 +1137,9 @@ supplier already has an invoice with that number on another order; case, spaces 
 
 ## Safe by default
 
-- **Nothing is sent outside the machine.** All mail goes to Mailpit. Real sending is a separate flag
-  (`MAIL_REAL_SEND_ENABLED`, off) and, when on, limited to the addresses in `MAIL_ALLOWED_RECIPIENTS`.
+- **Nothing is sent outside the machine by default.** All mail goes to Mailpit. Real sending is a separate flag
+  (`MAIL_REAL_SEND_ENABLED`, off) and, when on, limited to `MAIL_ALLOWED_RECIPIENTS` (addresses, `@domain`, or `*`) and to an
+  encrypted connection (`starttls` or `ssl`). A letter is sent once: one that was interrupted is shown for a person to check, not repeated.
   Real sending is environment-only on purpose and cannot be switched on from the browser.
 - **Every outgoing message needs a named human approver** (`backend/app/mail/sender.py`).
 - **AI never decides numbers.** It extracts and explains. Answers are schema-validated and carry a confidence
@@ -1093,8 +1147,8 @@ supplier already has an invoice with that number on another order; case, spaces 
 - **A person confirms every request** before any supplier is contacted.
 - **Secrets are encrypted** before they reach the database (API key, vault entries) and are never sent back to
   the browser; logs and the audit trail never contain them.
-- **Names are not sign-ins.** The top-bar name is an audit label. Run the app on a machine and network you trust,
-  or put your own authentication in front of it, before storing anything real.
+- **Sign-in is off in the demo.** There the top-bar name is only an audit label. Turn sign-in on, or use the
+  [company installation](#install-for-a-company), before storing anything real.
 - **CI never calls the live Claude API.** It replays recorded answers (`backend/app/ai/replay.py`). Prompts are
   versioned files (`backend/app/ai/prompts/`).
 - **Contracts stay on the server.** The Legal tab sends a contract to the AI provider only when the contract is marked *allow the AI*
@@ -1119,6 +1173,15 @@ once into the `appdata` volume. It is never shown again and never goes back to t
 Settings wins over `.env`. If you move the database to another machine, enter the key again.
 Details: [ADR 0008](docs/decisions/0008-keys-in-app-and-nbs-rates.md).
 
+### Check it on a live key
+
+One command runs every AI step once on invented texts (one of them a drawn "scan"), prints what passed and how many tokens it took; with `--gold` it
+also measures the 16 gold emails. It spends money on your key (it takes the key saved in Settings or in `.env`):
+
+```bash
+docker compose exec backend python -m app.ai.livecheck --gold
+```
+
 ### Parsing accuracy
 
 16 synthetic gold emails (English, Serbian Latin and Cyrillic, German, and non-requests) live in
@@ -1142,21 +1205,29 @@ Settings tab win over `.env`.
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `powerprocurement`, `change-me`, `powerprocurement` | Database credentials for the compose database |
 | `AI_PROVIDER` | `mock` | `mock` replays recorded answers; `anthropic` calls the live API |
 | `AI_MODEL` | `claude-sonnet-5-5` | Model used for parsing and drafting |
+| `AI_MAX_TOKENS` | `16000` | Longest answer, the model's thinking included; too low cuts answers off |
+| `AI_MONTHLY_DOCUMENTS` | `200` | Documents a month included in the subscription; above it work goes on and is counted |
 | `AI_CONFIDENCE_THRESHOLD` | `0.75` | Extractions below this go to a person; AI pool suggestions below it are ignored |
 | `FOLLOWUP_AFTER_DAYS` | `3` | Days without an answer before a supplier is offered a follow-up letter |
 | `ANTHROPIC_API_KEY` | empty | Optional; you can enter it in Settings instead |
 | `APP_SECRET_KEY` | empty | Fernet key that encrypts saved secrets; generated into the `appdata` volume if empty |
 | `MAIL_REAL_SEND_ENABLED` | `false` | Real sending; off means everything goes to Mailpit |
-| `MAIL_ALLOWED_RECIPIENTS` | empty | Comma separated allow-list used when real sending is on |
+| `MAIL_ALLOWED_RECIPIENTS` | empty | Comma separated allow-list for real sending: an address, `@domain`, or `*` |
 | `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` | `mailpit`, `1025`, `procurement@demo.local` | Outgoing mail server and sender address |
+| `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD` | `none`, empty | `starttls` (port 587) or `ssl` (465); real mail needs one of them |
+| `MAIL_REPLY_TO` | empty | Where answers should go, if not to `MAIL_FROM` |
+| `DEMO_DATA` | `true` | Invented suppliers and simulated answers; `false` in a company installation |
+| `AUTH_ENABLED` | `0` | `1` asks everyone to sign in (also switched in Settings) |
+| `AUTH_FORCE_OFF` | `false` | Recovery when nobody can sign in |
+| `APP_BIND`, `APP_PORT` | `127.0.0.1`, `3000` | Where the panel listens |
 | `IMAP_HOST`, `IMAP_PORT`, `IMAP_USER`, `IMAP_PASSWORD`, `IMAP_FOLDER`, `IMAP_SSL` | empty, `993`, ..., `INBOX`, `true` | Read a real inbox; leave empty in the demo |
 | `FX_SOURCE` | `manual` | `nbs` for National Bank of Serbia middle rates |
 | `FX_RSD_PER_EUR`, `FX_USD_PER_EUR` | `117.0`, `1.08` | Manual rates, units per 1 EUR |
 | `DEFAULT_MARKUP` | `0.15` | Starting markup until analytics suggests one |
 | `PO_BUDGET_LIMIT_EUR` | `50000` | Largest purchase order the system approves |
 
-Reading a real inbox over IMAP and live Claude calls have not been exercised against real servers in this
-repository's tests; both are covered by mocks and recorded answers.
+Reading a real inbox over IMAP, sending through a real mail provider and live Claude calls have not been exercised against real servers in this
+repository's tests; they are covered by mocks, a local mail server and recorded answers.
 
 ## Architecture and repository layout
 
@@ -1210,8 +1281,8 @@ uv run alembic upgrade head && uv run pytest        # integration tests need DAT
 cd ../frontend && npm ci && npm run lint && npm run build
 ```
 
-The backend suite has 411 tests (pipeline end to end, scoring, mail guard, settings, profiles and vault, analytics, the AI steps, file reading, order letters, the task integration, the legal module, sign-in and roles, second-person approval, reviewer hints, ABC/XYZ and the regulation checklists, with scripted models and pages). 408 pass on SQLite in memory (3 need Postgres and are skipped) and all 411 pass on Postgres 16.
-What a run looks like (real output, Postgres 16; the AI steps are tested with a scripted model, not the live API):
+The backend suite has 501 tests (pipeline end to end, scoring, mail guard, settings, profiles and vault, analytics, the AI steps, file reading, order letters, the task integration, the legal module, sign-in and roles, second-person approval, reviewer hints, ABC/XYZ and the regulation checklists, with scripted models and pages, real sending against a local mail server, the quote PDF, scans). A few need Postgres and are skipped without it.
+What a run looked like at PP1.3 (real output, Postgres 16; the AI steps are tested with a scripted model, not the live API):
 
 ![AI-assisted steps: 16 tests](docs/img/tests/ai-steps-tests.png)
 
@@ -1223,6 +1294,7 @@ To see mail from a local run, start [Mailpit](https://mailpit.axllent.org/) on p
 
 | Problem | What to do |
 | --- | --- |
+| A letter says *the program stopped while sending this* | Look in the sent folder of the mailbox first; approve it again only if it is not there |
 | Buttons are greyed out | Type your name in *Working as* at the top |
 | `port is already allocated` | Stop whatever uses 3000, 8000 or 8025 and run `docker compose up` again |
 | The panel says *server unreachable* | The backend is still starting; wait for the compose log to show it healthy, then reload |
@@ -1259,7 +1331,7 @@ Each phase ends with an acceptance check; the next one starts only after it pass
 | 7 | Analytics and markup | Test recovers patterns planted in the synthetic data (**done; real outcomes will replace synthetic ones**) |
 | 8 | Publication | README, demo GIF, AI work log; runs in a minute (**README and install done; demo video pending**) |
 
-Also done: encrypted access vault, dark / light theme, task integration for Bitrix24 (built from the documentation, not yet run against a live portal), Legal contract review (the norm base is filled by the loader: 30 of 53 acts have been loaded and checked, the 23 Serbian, Chinese and UAE acts wait for files; no statute text ships with the repository). Sign-in with roles, second-person approval by risk, reviewer hints, ABC/XYZ and draft CBAM and Serbian e-invoice checklists were added in the 30-day improvement plan (see the [changelog](CHANGELOG.md)). Not built: live price sources.
+Also done: encrypted access vault, dark / light theme, task integration for Bitrix24 (built from the documentation, not yet run against a live portal), Legal contract review (the norm base is filled by the loader: 30 of 53 acts have been loaded and checked, the 23 Serbian, Chinese and UAE acts wait for files; no statute text ships with the repository). Sign-in with roles, second-person approval by risk, reviewer hints, ABC/XYZ and draft CBAM and Serbian e-invoice checklists were added in the 30-day improvement plan (see the [changelog](CHANGELOG.md)). Not built: live price sources, a connection to SEF (only the checklist), several companies in one installation.
 
 More: [architecture](docs/architecture.md) · [how AI was directed](docs/ai-workflow.md) ·
 [decision records](docs/decisions/)

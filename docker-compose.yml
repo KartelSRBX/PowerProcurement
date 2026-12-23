@@ -29,7 +29,9 @@ services:
       AI_MODEL: ${AI_MODEL:-claude-sonnet-5-5}
       AI_MAX_TOKENS: ${AI_MAX_TOKENS:-16000}
       AI_MONTHLY_DOCUMENTS: ${AI_MONTHLY_DOCUMENTS:-200}
+      AI_CONFIDENCE_THRESHOLD: ${AI_CONFIDENCE_THRESHOLD:-0.75}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      FOLLOWUP_AFTER_DAYS: ${FOLLOWUP_AFTER_DAYS:-3}
       MAIL_REAL_SEND_ENABLED: ${MAIL_REAL_SEND_ENABLED:-false}
       MAIL_ALLOWED_RECIPIENTS: ${MAIL_ALLOWED_RECIPIENTS:-}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
@@ -50,6 +52,10 @@ services:
       AUTH_FORCE_OFF: ${AUTH_FORCE_OFF:-false}
       APP_SECRET_KEY: ${APP_SECRET_KEY:-}
       FX_SOURCE: ${FX_SOURCE:-manual}
+      FX_RSD_PER_EUR: ${FX_RSD_PER_EUR:-117.0}
+      FX_USD_PER_EUR: ${FX_USD_PER_EUR:-1.08}
+      DEFAULT_MARKUP: ${DEFAULT_MARKUP:-0.15}
+      PO_BUDGET_LIMIT_EUR: ${PO_BUDGET_LIMIT_EUR:-50000}
     volumes:
       - appdata:/app/data # key that encrypts API keys entered in the Settings tab
     depends_on:

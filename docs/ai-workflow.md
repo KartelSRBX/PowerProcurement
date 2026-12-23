@@ -303,3 +303,16 @@ them was written by the AI.
 **Not verified:** that every loaded article is complete (the checks were article counts and spot reads, not a word-by-word compare);
 the UNIDROIT Principles parse to 210 articles and the expected total was not confirmed; the CISG was fetched from a UNCITRAL PDF that
 also carries an introduction, which lands in the "preamble" entry. Laws change: reload to refresh the base.
+
+
+## From demo to pilot (2026-12-23)
+
+**Asked by the human:** real sending, a check on a live key, a Serbian interface, a quote as PDF; merge to main when the tests pass.
+
+**Done by the AI:** the changes listed under "Unreleased" in the changelog. A second AI session tested the running app and reported nine
+faults, among them an order going out to a sanctioned supplier; each was reproduced, fixed and given a test.
+
+**Decided by the human:** 200 AI documents a month are included; the repository stays public.
+
+**Not verified:** the live API and a real mailbox (both need the owner's key and password, which the AI does not get). The Serbian
+texts were written by the AI and have not been read by a native speaker.

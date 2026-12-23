@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+From a demo to something a company can pilot. 501 tests, migrations 0032 to 0034.
+
+### Added
+- **Real sending.** Approved letters can leave through the company's own mail server, encrypted only, to an allow-list of addresses or domains;
+  a test letter in Settings. A letter interrupted while sending is shown for a person to check and never sent twice.
+- **Company details and the quote as PDF.** Name, PIB, MB, account and VAT status in Settings; the quote goes out with a PDF showing the
+  price without VAT, the VAT and the total.
+- **Serbian interface.** The whole panel and the server's messages, with a language switch; the build fails on a text without a translation.
+- **Scans and photos.** A supplier's scanned PDF or photo is read by the AI: transcript first, then the form, always with a warning to compare.
+- **Live check.** `python -m app.ai.livecheck` runs every AI step once on a real key and reports what passed and the tokens used.
+- **AI documents per month**, counted against the number included in the subscription; nothing stops above it.
+- **Company installation** (`docker-compose.client.yml`): own database password, sign-in on, no demo data, first administrator created on the
+  sign-in page. CI starts it on every push.
+- **SEF checklist:** import and export customs declarations from 2027, read in the adopted law.
+
+### Fixed
+- An order to a supplier that became sanctioned after the offer is refused; an expired offer needs an explicit tick, which is logged.
+- After a cancelled order a new one can be placed for the same request.
+- An invoice in a currency the app has no rate for is refused before it is saved.
+- Prices from Excel keep all their digits; price lists read Serbian and English number formats and refuse an ambiguous number.
+- A total that differs from the sum of the item prices is flagged when the offer is entered.
+- Requests with a body must be JSON, which closes a way around the cross-site check at sign-in.
+- The API, the panel and the demo inbox listen on this machine only.
+- `DEFAULT_MARKUP`, `PO_BUDGET_LIMIT_EUR`, `FX_*_PER_EUR`, `AI_CONFIDENCE_THRESHOLD` and `FOLLOWUP_AFTER_DAYS` in `.env` now reach the app under Docker.
+
+### Not verified
+- No AI step has been run against the live API, and no letter has gone through a real mail provider.
+
 ## PP1.3
 
 Improvement plan, one change a day (one improvement and one commit per day, 21 Oct to 19 Nov 2026).
