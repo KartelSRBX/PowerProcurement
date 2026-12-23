@@ -162,7 +162,7 @@ export default function MailPage() {
       <div className="split mail">
         <div className="pane"><div className="pane-b">
           {([["all", "All"], ["in", "Inbox"], ["out", "Sent"]] as const).map(([k, l]) => (
-            <div key={k} className={`folder ${folder === k ? "active" : ""}`} onClick={() => setFolder(k)}><span>{l}</span><span className="muted">{counts[k]}</span></div>
+            <div key={k} className={`folder ${folder === k ? "active" : ""}`} onClick={() => setFolder(k)}><span>{tb(l)}</span><span className="muted">{counts[k]}</span></div>
           ))}
           <div className="muted" style={{ marginTop: "1rem" }}>{tr("Outgoing emails are created only after a person approves.")}</div>
           {isDemo && <button style={{ marginTop: ".8rem", width: "100%" }} onClick={demo}>{tr("Load 16 demo emails")}</button>}

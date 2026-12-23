@@ -21,7 +21,7 @@ export function RecheckList({ onOpen }: { onOpen: (id: number) => void }) {
       <p className="muted">{trn("A sanctions screening and the beneficiary have to be repeated. The app downloads no list and decides nothing: a person checks a list they name and records the date and result. A screening counts for {0} months unless a supplier has its own period (Settings). Suppliers on hold are left out.", v.default_months)}</p>
       <div className="kpis">
         {([["need attention", c.attention], ["overdue", c.overdue], ["never screened", c.never], [tr("due within {0} days", v.warn_days), c.due_soon], ["no beneficiary", c.no_beneficiary]] as const).map(([l, n]) => (
-          <div className="kpi" key={l}><div className="v" style={{ fontSize: "1.2rem" }}>{n}</div><div className="l">{l}</div></div>))}
+          <div className="kpi" key={l}><div className="v" style={{ fontSize: "1.2rem" }}>{n}</div><div className="l">{tb(l)}</div></div>))}
       </div>
       {v.items.length === 0 && <div className="muted">{tr("Everything is current.")}</div>}
       <table><thead><tr><th>{tr("Supplier")}</th><th>{tr("Screening")}</th><th>{tr("Beneficiary")}</th><th>{tr("Why it is listed")}</th></tr></thead><tbody>

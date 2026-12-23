@@ -9,18 +9,24 @@ the pages read do not say something, the line says "not found" and asks a person
 from memory. This is a reading aid for a buyer, not legal advice: the sources in the lines are what to check
 against before relying on a date.
 
-Pages read on CHECKED_ON. The EUR-Lex pages of the regulations gave only their metadata, not the articles, so
+Pages read on CHECKED_ON, unless a line gives its own later day. The EUR-Lex pages of the regulations gave only their metadata, not the articles, so
 CBAM statements rest on two law-firm and consultancy pages. The Serbian law and rulebook texts are PDF
-attachments that were not opened; their gazette numbers and titles come from efaktura.gov.rs."""
+attachments that were not opened; their gazette numbers and titles come from efaktura.gov.rs. The exception is
+the amending law of August 2026: its adopted text was read on the National Assembly's site."""
 
 CHECKED_ON = "2026-11-05"
+READ_LAW_2026 = "2026-12-23"
 
 PWC = "https://www.pwc.com/mt/en/publications/tax-legal/regulation-eu-2025-2083-simplifying-the-carbon-border-adjustment-mechanism-cbam.html"
 REED = "https://www.reedsmith.com/our-insights/blogs/viewpoints/102lr9t/what-you-need-to-know-as-cbam-simplification-comes-into-effect/"
 EURLEX = "https://eur-lex.europa.eu/eli/reg/2025/2083/oj"
 LAW_2025 = "https://www.efaktura.gov.rs/tekst/9490/zakon-o-elektronskom-fakturisanju-04122025.php"
 LAW_2026 = "https://www.efaktura.gov.rs/tekst/11017/zakon-o-izmenama-i-dopunama-zakona-o-elektronskom-fakturisanju-31082026.php"
+LAW_2026_TEXT = (
+    "https://www.parlament.gov.rs/upload/archive/files/lat/pdf/zakoni/14_saziv/2592-26%20-%20Lat..pdf"
+)
 RULE_MAR = "https://www.efaktura.gov.rs/tekst/10123/pravilnik-o-izmenama-i-dopunama-pef-27032026.php"
+CUSTOMS_ADVISER = "https://www.biljanatrifunovicifa.com/2026/10/usvojeno-povezivanje-sef-a-sa-carinskim-deklaracijama-sta-se-menja-za-uvoznike-i-izvoznike/"
 RULE_AUG = "https://www.efaktura.gov.rs/tekst/10837/pravilnik-o-izmenama-i-dopunama-pef-01082026.php"
 KPMG_LAW = "https://kpmg.com/us/en/taxnewsflash/news/2025/12/serbia-amendments-e-invoicing-law.html"
 KPMG_APR = "https://kpmg.com/us/en/taxnewsflash/news/2026/04/serbia-rulebook-e-invoicing-amended.html"
@@ -29,12 +35,24 @@ FISCAL = "https://www.fiscal-requirements.com/news/4560-serbia-has-postponed-the
 EFAKTURA = "https://www.efaktura.gov.rs/"
 
 
-def _i(key, area, title, detail, source, kind, quote, date=None, date_basis="none", ask=None):
+def _i(
+    key,
+    area,
+    title,
+    detail,
+    source,
+    kind,
+    quote,
+    date=None,
+    date_basis="none",
+    ask=None,
+    checked_on=CHECKED_ON,
+):
     """date_basis: primary (the date is in a primary source) | secondary (only in a secondary source) |
     inferred (worked out from a rule, not stated) | none (no date on this line)."""
     return {
         "key": key, "area": area, "title": title, "detail": detail, "date": date, "date_basis": date_basis,
-        "source_url": source, "source_kind": kind, "quote": quote, "checked_on": CHECKED_ON,
+        "source_url": source, "source_kind": kind, "quote": quote, "checked_on": checked_on,
         "status": "draft", "ask": ask,
     }  # fmt: skip
 
@@ -157,13 +175,42 @@ ITEMS = [
         "sef-law-2026",
         "rs_sef",
         "A further amending law (Službeni glasnik RS 80/2026)",
-        "efaktura.gov.rs lists it under 31 August 2026. Its content, adoption and entry into force were not in the page text (the law is a PDF).",
+        "efaktura.gov.rs lists it under 31 August 2026. Its adopted text says it applies from 1 January 2027, with later dates for some provisions. For an importer the new part is the lists of customs declarations in SEF: see the next two lines.",
         LAW_2026,
         "primary",
         'Закон о изменама и допунама Закона о електронском фактурисању ("Службени гласник РС", број 80/2026)',
         "2026-08-31",
         "primary",
-        ask="Not read: open the PDF and note what changed.",
+        ask="Only the provisions on customs declarations and the final provisions were read here: have your accountant go through the rest.",
+        checked_on=READ_LAW_2026,
+    ),
+    _i(
+        "sef-customs-import",
+        "rs_sef",
+        "Lists of customs declarations for imports appear in SEF",
+        "From 1 January 2027 a SEF user gets access in the system to a list of customs declarations for the import of goods, made from the declarations themselves (new article 4v). Agree who in the company compares that list with the supplier invoices, the customs documents and the VAT records.",
+        LAW_2026_TEXT,
+        "primary",
+        "pristupom listi carinskih deklaracija za uvoz, odnosno dopremanje dobara ... primenjivaće se od 1. januara 2027. godine",
+        "2027-01-01",
+        "primary",
+        ask="What the list contains is set by a by-law due within six months of the law's entry into force: check whether it is out. A tax adviser's page says no manual entry of declarations is required ("
+        + CUSTOMS_ADVISER
+        + "); confirm that with your accountant.",
+        checked_on=READ_LAW_2026,
+    ),
+    _i(
+        "sef-customs-export",
+        "rs_sef",
+        "Lists of customs declarations for exports appear in SEF",
+        "The provisions on the list of customs declarations for the export of goods apply later than the rest of the law, from 1 July 2027. Not relevant if you do not export.",
+        LAW_2026_TEXT,
+        "primary",
+        "odredaba o listi carinskih deklaracija za izvoz, odnosno otpremanje dobara, koje će se primenjivati od 1. jula 2027. godine",
+        "2027-07-01",
+        "primary",
+        ask="Check the by-law on the content of the list before the date.",
+        checked_on=READ_LAW_2026,
     ),
     _i(
         "sef-rulebook-mar",
@@ -207,7 +254,7 @@ ITEMS = [
         "sef-foreign",
         "rs_sef",
         "Foreign suppliers and imports",
-        "Whether invoices from foreign suppliers, or imports, go through SEF was not found in the pages read. Do not assume either way.",
+        "Whether invoices from foreign suppliers go through SEF was not found in the pages read. Do not assume either way. For the customs declarations of imports see the lines on the law of August 2026.",
         FISCAL,
         "secondary",
         "(no statement found; a news item mentions new import VAT reporting obligations added in 2025)",

@@ -18,7 +18,7 @@ def test_every_line_has_a_source_a_check_date_and_a_draft_status():
             i["key"]
         )
         assert i["quote"].strip() and i["title"].strip() and i["detail"].strip(), i["key"]
-        assert date.fromisoformat(i["checked_on"]) == date.fromisoformat(CHECKED_ON)
+        assert date.fromisoformat(i["checked_on"]) >= date.fromisoformat(CHECKED_ON)
         assert i["date_basis"] in BASES, i["key"]
 
 
