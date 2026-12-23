@@ -17,6 +17,7 @@ from app.models import (
     CustomerQuote,
     MarketPrice,
     Offer,
+    OrderFile,
     Outcome,
     PriceEvent,
     PurchaseOrder,
@@ -26,6 +27,7 @@ from app.models import (
     ShortlistEntry,
     Supplier,
 )
+from app.orders import document as order_doc
 from app.pipeline import compare, delivery, invoices, savings, second, signals, summary, urgency
 from app.pipeline import service as svc
 from app.quotes import pdf as quote_pdf
@@ -374,6 +376,7 @@ def quotes(
         | {
             "price_eur": round(to_eur(q.price, q.currency, settings), 2),
             "has_pdf": q.id in sent_with_pdf if q.status == "sent" else can_make,
+            "order_pdf": can_make,  # whether an order placed now would carry its documents
         }
         for q in session.scalars(select(CustomerQuote).where(CustomerQuote.request_id == request_id))
     ]
@@ -680,9 +683,34 @@ def price_events(request_id: int, session: Session = Depends(get_session)):
 
 @router.get("/requests/{request_id}/orders")
 def list_orders(request_id: int, session: Session = Depends(get_session)):
+    kinds: dict[int, list[str]] = {}
+    for order_id, kind in session.execute(select(OrderFile.order_id, OrderFile.kind).order_by(OrderFile.id)):
+        kinds.setdefault(order_id, []).append(kind)
     return [
-        _dump(p) for p in session.scalars(select(PurchaseOrder).where(PurchaseOrder.request_id == request_id))
+        _dump(p) | {"number": order_doc.number_of(p), "files": kinds.get(p.id, [])}
+        for p in session.scalars(select(PurchaseOrder).where(PurchaseOrder.request_id == request_id))
     ]
+
+
+@router.get("/requests/{request_id}/order-preview")
+def order_preview(
+    request_id: int, session: Session = Depends(get_session), settings: Settings = Depends(get_settings)
+):
+    """The order PDF as the supplier would receive it now; nothing is created or sent."""
+    content = guarded(svc.preview_order, session, settings, request_id)
+    headers = {"Content-Disposition": f'inline; filename="PO-{request_id:05d}-draft.pdf"'}
+    return Response(content, media_type=order_doc.MIME["pdf"], headers=headers)
+
+
+@router.get("/orders/{po_id}/document/{kind}")
+def order_document(po_id: int, kind: order_doc.Kind, session: Session = Depends(get_session)):
+    """The document that was sent with the order."""
+    kept = order_doc.sent_file(session, po_id, kind)
+    if kept is None:
+        raise HTTPException(404, "this order was sent without a document")
+    where = "inline" if kind == "pdf" else "attachment"
+    headers = {"Content-Disposition": f'{where}; filename="{kept.filename}"'}
+    return Response(kept.content, media_type=order_doc.MIME[kind], headers=headers)
 
 
 @router.get("/requests/{request_id}/outcomes")

@@ -30,6 +30,7 @@ from app.models import (
     MarketPrice,
     Offer,
     OfferLine,
+    OrderFile,
     Outcome,
     PriceEvent,
     PurchaseOrder,
@@ -39,6 +40,7 @@ from app.models import (
     ShortlistEntry,
     Supplier,
 )
+from app.orders import document as order_doc
 from app.orders.templates import po_letter
 from app.pipeline import second
 from app.pricing.incoterm_notes import carriage_flag
@@ -840,16 +842,6 @@ def create_po(
         second.ask(session, request_id, by, risks)
         reasons = "; ".join(r["text"] for r in risks)
         raise SecondPersonNeeded(f"a second person has to confirm this order: {reasons}")
-    req = get_request(session, request_id)
-    subject, body = po_letter(
-        pick_language(sup.languages),
-        sup.name,
-        _lines(items_of(session, request_id)),
-        offer.total_price,
-        offer.currency,
-        _ref(request_id),
-        sign=signature(settings),
-    )
     po = PurchaseOrder(
         request_id=request_id,
         offer_id=offer.id,
@@ -859,8 +851,6 @@ def create_po(
         status="sent",
         approved_by=by,
         second_by=second_by.strip() if second_by else None,
-        letter_subject=subject,
-        letter_body=body,
     )
     session.add(po)
     try:
@@ -869,19 +859,47 @@ def create_po(
         session.rollback()
         raise PipelineError("a purchase order already exists for this request") from exc
     _start_delivery(session, po, offer, date.today(), by)
-    sender.send(OutboundMail(sup.email, subject, body, approved_by=by))
+    doc = order_doc.build(session, request_id, offer, sup, date.today(), po.id)
+    files = order_doc.files(settings, doc)
+    po.letter_subject, po.letter_body = po_letter(doc, bool(files), sign=signature(settings))
+    for kind, (name, content) in files.items():
+        session.add(OrderFile(order_id=po.id, kind=kind, filename=name, content=content))
+    session.flush()
+    attachments = tuple(
+        Attachment(name, content, order_doc.MIME[kind].partition("/")[2])
+        for kind, (name, content) in files.items()
+    )
+    sender.send(
+        OutboundMail(sup.email, po.letter_subject, po.letter_body, approved_by=by, attachments=attachments)
+    )
     _audit(
         session,
         "human",
         by,
         "po.approved",
-        request_id=req.id,
+        request_id=request_id,
         checks=checks,
         second_by=po.second_by,
         risks=risks,
     )
     session.commit()
     return po
+
+
+def preview_order(session: Session, settings: Settings, request_id: int) -> bytes:
+    """The order PDF as it would go out now, from the offer behind the last quote sent. Nothing is saved."""
+    quote = session.scalar(
+        select(CustomerQuote)
+        .where(CustomerQuote.request_id == request_id, CustomerQuote.status == "sent")
+        .order_by(CustomerQuote.id.desc())
+    )
+    if quote is None:
+        raise PipelineError("no quote has been sent to the customer")
+    if missing := pdf_missing(settings):
+        raise ValueError(f"enter your company's details in Settings first: {', '.join(missing)}")
+    offer = session.get(Offer, quote.offer_id)
+    doc = order_doc.build(session, request_id, offer, session.get(Supplier, offer.supplier_id), date.today())
+    return order_doc.render_pdf(settings, doc)
 
 
 def active_order(session: Session, request_id: int) -> PurchaseOrder | None:
@@ -982,6 +1000,7 @@ def invoice_draft(session: Session, settings: Settings, po_id: int) -> dict:
         _lines(items_of(session, po.request_id)),
         f"{offer.total_price:,.2f} {offer.currency}",
         _ref(po.request_id),
+        order_doc.number_of(po),
     )
     return {"to": f"{sup.name} <{sup.email}>", "subject": subject, "body": body, "drafted_by": drafted_by}
 

@@ -361,6 +361,20 @@ class PurchaseOrder(Base):
     delivered_date: Mapped[date | None] = mapped_column(Date)
 
 
+class OrderFile(Base):
+    """The documents that went out with an order, kept exactly as the supplier received them."""
+
+    __tablename__ = "order_files"
+    __table_args__ = (UniqueConstraint("order_id", "kind"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("purchase_orders.id"), nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)  # pdf | xlsx
+    filename: Mapped[str] = mapped_column(String(120), nullable=False)
+    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class DeliveryEvent(Base):
     """Every change to an order's delivery record, with who made it and why. Append-only."""
 

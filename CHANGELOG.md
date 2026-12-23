@@ -2,13 +2,15 @@
 
 ## Unreleased
 
-From a demo to something a company can pilot. 533 tests, migrations 0032 to 0035.
+From a demo to something a company can pilot. 543 tests, migrations 0032 to 0036.
 
 ### Added
 - **Real sending.** Approved letters can leave through the company's own mail server, encrypted only, to an allow-list of addresses or domains;
   a test letter in Settings. A letter interrupted while sending is shown for a person to check and never sent twice.
 - **Company details and the quote as PDF.** Name, PIB, MB, account and VAT status in Settings; the quote goes out with a PDF showing the
   price without VAT, the VAT and the total.
+- **The order as PDF and Excel**, attached to the order letter and kept as sent, with a preview before the approval. The letter itself now names
+  unit prices, delivery and payment terms. The Excel file can be loaded into PowerImport without AI.
 - **Serbian interface.** The whole panel and the server's messages, with a language switch; the build fails on a text without a translation.
 - **Scans and photos.** A supplier's scanned PDF or photo is read by the AI: transcript first, then the form, always with a warning to compare.
 - **Live check.** `python -m app.ai.livecheck` runs every AI step once on a real key and reports what passed and the tokens used.

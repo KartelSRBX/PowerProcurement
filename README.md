@@ -1076,6 +1076,13 @@ validity and delivery, in the customer's language. The numbers are the ones a pe
 them. A company that does not charge VAT gets a quote that says so instead of a VAT line. See
 [ADR 0031](docs/decisions/0031-ready-for-a-pilot.md).
 
+### Order as PDF and Excel
+
+An approved purchase order goes to the supplier with a PDF and an Excel file: unit prices, Incoterms, delivery date, payment term and the
+company's details, all from the supplier's offer; what the offer does not say is left out. **Preview the order PDF** shows it before the
+approval, and the request page keeps both files as they were sent. PowerImport reads the Excel file as an order, without AI. See
+[ADR 0034](docs/decisions/0034-order-documents.md).
+
 ### Serbian interface
 
 The switch at the top changes the panel, the messages of the server and the number format. Data (names, letters, what the AI wrote)
@@ -1281,7 +1288,7 @@ uv run alembic upgrade head && uv run pytest        # integration tests need DAT
 cd ../frontend && npm ci && npm run lint && npm run build
 ```
 
-The backend suite has 533 tests (pipeline end to end, scoring, mail guard, settings, profiles and vault, analytics, the AI steps, file reading, order letters, the task integration, the legal module, sign-in and roles, second-person approval, reviewer hints, ABC/XYZ and the regulation checklists, with scripted models and pages, real sending against a local mail server, the quote PDF, scans). A few need Postgres and are skipped without it.
+The backend suite has 543 tests (pipeline end to end, scoring, mail guard, settings, profiles and vault, analytics, the AI steps, file reading, order letters, the task integration, the legal module, sign-in and roles, second-person approval, reviewer hints, ABC/XYZ and the regulation checklists, with scripted models and pages, real sending against a local mail server, the quote and order documents, scans). A few need Postgres and are skipped without it.
 What a run looked like at PP1.3 (real output, Postgres 16; the AI steps are tested with a scripted model, not the live API):
 
 ![AI-assisted steps: 16 tests](docs/img/tests/ai-steps-tests.png)

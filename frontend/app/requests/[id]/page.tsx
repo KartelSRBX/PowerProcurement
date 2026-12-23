@@ -135,9 +135,11 @@ export default function RequestPage() {
         {expired && <label className="warn-note" style={{ display: "block" }}><input type="checkbox" checked={stillHolds} onChange={(e) => setStillHolds(e.target.checked)} />{" "}
           {trn("The supplier's offer expired on {0}. I asked, and the price still holds.", expired)}</label>}
         <button className="primary" disabled={!who || !lastQuote || inForce || (!!expired && !stillHolds)} onClick={() => act(() => post(`/requests/${id}/orders`, { approved_by: who, accept_expired: !!expired && stillHolds }))}>{tr("Approve purchase order")}</button>
+        {sentQuote && !inForce && <>{" "}{sentQuote.order_pdf ? <a href={`/api/requests/${id}/order-preview`} target="_blank" rel="noreferrer">{tr("Preview the order PDF")}</a>
+          : <span className="muted">{tr("The order goes out without a PDF:")}{" "}<Link href="/settings">{tr("enter your company's details")}</Link></span>}</>}
         {!inForce && <SecondPerson id={id} who={who} act={act} post={post} data={d} />}
         {d.orders.map((o: any) => <div className="letter" key={o.id}>
-          <div className="row"><b>{trn("PO #{0}", o.id)}</b><span className="tag">{trn("cost {0} EUR", eur(o.total_eur))}</span>{o.second_by && <span className="tag ok">{trn("confirmed by {0}", o.second_by)}</span>}<span className="tag">{tr("budget checks:")}{" "}{o.budget_checks.within_po_limit && o.budget_checks.not_below_cost ? tr("passed") : tr("failed")}</span></div>
+          <div className="row"><b>{trn("PO #{0}", o.id)}</b><OrderFiles po={o} /><span className="tag">{trn("cost {0} EUR", eur(o.total_eur))}</span>{o.second_by && <span className="tag ok">{trn("confirmed by {0}", o.second_by)}</span>}<span className="tag">{tr("budget checks:")}{" "}{o.budget_checks.within_po_limit && o.budget_checks.not_below_cost ? tr("passed") : tr("failed")}</span></div>
           {o.invoice_requested_by ? <span className="muted">{trn("Invoice requested by {0}", o.invoice_requested_by)}</span>
             : <InvoiceRequest po={o} who={who} act={act} post={post} />}
           <Delivery po={o} who={who} />
@@ -158,6 +160,12 @@ export default function RequestPage() {
       </section>
     </>
   );
+}
+
+/** The order as the supplier received it. An order placed without company details, or before documents were kept, has none. */
+function OrderFiles({ po }: { po: any }) {
+  if (!po.files.length) return null;
+  return <span data-testid="order-files">{po.number}{po.files.map((k: string) => <span key={k}>{" · "}<a href={`/api/orders/${po.id}/document/${k}`} target="_blank" rel="noreferrer">{k === "pdf" ? "PDF" : "Excel"}</a></span>)}</span>;
 }
 
 /** The quote's PDF; before approval it is a preview, and without company details there is none. */

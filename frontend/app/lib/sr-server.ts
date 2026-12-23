@@ -1343,4 +1343,5 @@ export const SR_SERVER: Record<string, string> = {
   "The text of this letter was not kept (an order from an older version).": "Tekst ovog pisma nije sačuvan (narudžbina iz starije verzije).",
   "invoice request": "zahtev za fakturu",
   "invoice": "faktura",
+  "this order was sent without a document": "ova narudžbenica je poslata bez dokumenta",
 };

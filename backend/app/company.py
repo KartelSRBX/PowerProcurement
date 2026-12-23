@@ -25,6 +25,17 @@ def pdf_missing(settings: Settings) -> list[str]:
     return [label for label, value in need.items() if not value.strip()]
 
 
+def details(settings: Settings, pib: str, mb: str, account: str | None = None) -> str:
+    """The company's address, numbers and contact as they stand in a document, with the labels given."""
+    s = settings
+    lines = [s.company_address.strip()]
+    for label, value in ((pib, s.company_pib), (mb, s.company_mb), (account, s.company_account)):
+        if label and value.strip():
+            lines.append(f"{label}: {value.strip()}")
+    contact = " · ".join(x.strip() for x in (s.company_email, s.company_phone) if x.strip())
+    return "\n".join(lines + ([contact] if contact else []))
+
+
 def valid_pib(pib: str) -> bool:
     """A Serbian tax number: nine digits, the last a check digit (ISO 7064, MOD 11,10)."""
     if len(pib) != 9 or not (pib.isascii() and pib.isdigit()):

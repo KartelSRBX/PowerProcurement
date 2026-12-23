@@ -50,7 +50,7 @@ def client(monkeypatch):
     app.dependency_overrides[get_session] = lambda: session
     app.dependency_overrides[get_settings] = lambda: BASE.model_copy(update=store.stored(session, BASE))
     c = TestClient(app)
-    c.outbox = outbox
+    c.outbox, c.session = outbox, session
     yield c
     app.dependency_overrides.clear()
     set_overrides({})

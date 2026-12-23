@@ -259,7 +259,7 @@ def scanned_offer() -> bytes:
 
     from PIL import Image, ImageDraw, ImageFont
 
-    from app.quotes.pdf import FONTS
+    from app.pdf_layout import FONTS
 
     page = Image.new("L", (1600, 900), 235)
     draw, font = ImageDraw.Draw(page), ImageFont.truetype(str(FONTS / "DejaVuSans.ttf"), 38)

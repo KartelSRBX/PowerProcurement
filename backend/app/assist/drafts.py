@@ -178,6 +178,7 @@ def invoice_text(
     items: list[ItemLine],
     total_text: str,
     ref: str,
+    order_no: str = "",
 ) -> tuple[str, str, str]:
     subject, body, by = _ai_letter(
         session,
@@ -195,7 +196,7 @@ def invoice_text(
         [ref, *([total_text] if total_text else []), *[i.description for i in items]],
         [total_text] if total_text else [],
     )
-    template = invoice_request_letter(lang, supplier_name, ref, sign=signature(settings))
+    template = invoice_request_letter(lang, supplier_name, ref, order_no, sign=signature(settings))
     if subject is None:
         subject, body = template
     return Draft(subject, body, by, template[1])
