@@ -300,26 +300,26 @@ def mail_feed(session: Session, folder: str = "all", q: str = "", limit: int = 3
             )
         for po in session.scalars(select(PurchaseOrder)):
             sup = names[po.supplier_id]
-            body = (
-                f"Purchase order #{po.id} to {sup.name}\nTotal: {po.total_eur:.2f} EUR\n"
-                f"Approved by: {po.approved_by}"
-                + (f"\nInvoice requested by: {po.invoice_requested_by}" if po.invoice_requested_by else "")
-            )
-            items.append(
-                {
-                    "key": f"po:{po.id}",
-                    "direction": "out",
-                    "kind": "po",
-                    "id": po.id,
-                    "counterparty": f"{sup.name} <{sup.email}>",
-                    "subject": f"Purchase order #{po.id}",
-                    "body": body,
-                    "at": _iso(po.created_at),
-                    "status": po.status,
-                    "approved_by": po.approved_by,
-                    "request": {"request_id": po.request_id},
-                }
-            )
+            letters = [("po", po.letter_subject, po.letter_body, po.approved_by)]
+            if po.invoice_requested_by:
+                letters.append(("invoice", po.invoice_subject, po.invoice_body, po.invoice_requested_by))
+            for kind, subject, body, by in letters:
+                items.append(
+                    {
+                        "key": f"{kind}:{po.id}",
+                        "direction": "out",
+                        "kind": kind,
+                        "id": po.id,
+                        "counterparty": f"{sup.name} <{sup.email}>",
+                        "subject": subject or f"Purchase order #{po.id}",
+                        "body": body
+                        or "The text of this letter was not kept (an order from an older version).",
+                        "at": _iso(po.created_at),
+                        "status": po.status,
+                        "approved_by": by,
+                        "request": {"request_id": po.request_id},
+                    }
+                )
     needle = q.strip().lower()
     if needle:
         items = [i for i in items if needle in f"{i['counterparty']} {i['subject']} {i['body']}".lower()]

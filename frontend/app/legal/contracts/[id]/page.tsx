@@ -51,14 +51,14 @@ export default function ContractPage() {
   const s = c.summary;
   const flagged = new Set<number>(c.clauses.filter((cl: any) => cl.findings.length).map((cl: any) => cl.id));
   const facts: [string, string][] = [
-    ["Our side", tb(ROLE_LABEL[c.role])],
-    ["Payment", s.payment_days != null ? tr("{0} days", s.payment_days) : tr("not found")],
-    ["Governing law", s.law ?? tr("not found")],
-    ["Disputes", s.forum ?? tr("not found")],
-    ["Incoterms", s.incoterms.length ? s.incoterms.join(", ") : "none"],
-    ["Warranty", s.warranty_months != null ? tr("{0} months", s.warranty_months) : tr("not found")],
-    ["Renewal", s.auto_renewal ? "automatic" : "no automatic renewal found"],
-    ["Vienna Convention (CISG)", s.cisg_excluded ? tr("excluded") : tr("not excluded")],
+    [tr("Our side"), tb(ROLE_LABEL[c.role])],
+    [tr("Payment"), s.payment_days != null ? tr("{0} days", s.payment_days) : tr("not found")],
+    [tr("Governing law"), s.law ? tb(s.law) : tr("not found")],
+    [tr("Disputes"), s.forum ? tb(s.forum) : tr("not found")],
+    ["Incoterms", s.incoterms.length ? s.incoterms.join(", ") : tr("not found")],
+    [tr("Warranty"), s.warranty_months != null ? tr("{0} months", s.warranty_months) : tr("not found")],
+    [tr("Renewal"), s.auto_renewal ? tr("automatic") : tr("no automatic renewal found")],
+    [tr("Vienna Convention (CISG)"), s.cisg_excluded ? tr("excluded") : tr("not excluded")],
   ];
 
   return (

@@ -1034,7 +1034,7 @@ article says what the remark claims.
 Honest limits: the 23 national acts (Serbia, China, UAE) are not loaded and their catalogue names and numbers are still unconfirmed;
 article counts and spot reads were checked, not every word of every act; laws change, so load again to refresh (the base is a snapshot
 with the date and hash of each load); the text of the acts comes from the official sites and is the user's to load, the repository
-ships none; English contracts only; scanned PDFs without a text layer are not read (no OCR); it does not know your company's history with a party.
+ships none; English and Serbian contracts only (Serbian in Latin or Cyrillic, ekavian; a text in another language gets one red remark that it was not checked, never "no remarks"); scanned PDFs without a text layer are not read (no OCR); it does not know your company's history with a party.
 
 ### Settings
 
@@ -1281,7 +1281,7 @@ uv run alembic upgrade head && uv run pytest        # integration tests need DAT
 cd ../frontend && npm ci && npm run lint && npm run build
 ```
 
-The backend suite has 501 tests (pipeline end to end, scoring, mail guard, settings, profiles and vault, analytics, the AI steps, file reading, order letters, the task integration, the legal module, sign-in and roles, second-person approval, reviewer hints, ABC/XYZ and the regulation checklists, with scripted models and pages, real sending against a local mail server, the quote PDF, scans). A few need Postgres and are skipped without it.
+The backend suite has 533 tests (pipeline end to end, scoring, mail guard, settings, profiles and vault, analytics, the AI steps, file reading, order letters, the task integration, the legal module, sign-in and roles, second-person approval, reviewer hints, ABC/XYZ and the regulation checklists, with scripted models and pages, real sending against a local mail server, the quote PDF, scans). A few need Postgres and are skipped without it.
 What a run looked like at PP1.3 (real output, Postgres 16; the AI steps are tested with a scripted model, not the live API):
 
 ![AI-assisted steps: 16 tests](docs/img/tests/ai-steps-tests.png)

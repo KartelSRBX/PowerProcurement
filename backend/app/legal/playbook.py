@@ -8,18 +8,22 @@ calls a model. `role` is our side: buy (we buy from the other party) or sell (we
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Any
 
 from app.legal import incoterms
 from app.legal.analysis import Clause, sentence
+from app.legal.serbian import CAP, EN_CITY, W, fold
 
 SEVERITIES = ("red", "yellow", "info")
 ROLES = ("buy", "sell", "both")
 
 # Our side's counterparty, as the contract is likely to call it.
 CP = {
-    "buy": r"(?:supplier|seller|vendor|provider|licensor|manufacturer)",
-    "sell": r"(?:buyer|customer|purchaser|client|licensee)",
+    "buy": W(
+        r"(?:supplier|seller|vendor|provider|licensor|manufacturer|prodav(?:ac|c\w+)|dobavljac\w*|isporucil\w+|izvođac\w*|izvrsil\w+|pruzal\w+|davaoc\w*|davalac|proizvođac\w*)"
+    ),
+    "sell": r"(?:buyer|customer|purchaser|client|licensee|kup(?:ac|c\w+)|narucil\w+|korisnik\w*|klijent\w*)",
 }
 
 APPROVED_LAWS = [
@@ -55,6 +59,16 @@ APPROVED_LAWS = [
     "cyprus",
     "malta",
 ]
+EMBARGO_SR = {
+    "russia": r"rusij|rusk\w+ federacij",
+    "belarus": r"belorusij",
+    "north korea": r"severn\w+ korej",
+    "syria": r"sirij",
+    "crimea": r"krim(?:u|a)?\b",
+    "donetsk": r"donjeck|doneck",
+    "luhansk": r"lugansk",
+    "cuba": r"kub[aeiu]\b",
+}
 EMBARGO = ["russia", "belarus", "iran", "north korea", "syria", "crimea", "donetsk", "luhansk", "cuba"]
 DEFAULT_SETTINGS: dict[str, Any] = {
     "approved_laws": APPROVED_LAWS,
@@ -81,7 +95,10 @@ class Ctx:
     clauses: list[Clause]
     params: dict[str, Any]
     settings: dict[str, Any]
-    _cache: dict[str, Any] = field(default_factory=dict)
+
+    @cached_property
+    def folded(self) -> str:
+        return fold(self.text)
 
     def facts(self, kind: str) -> list[tuple[Clause, dict[str, Any]]]:
         return [(c, f) for c in self.clauses for f in c.facts.get(kind, [])]
@@ -95,18 +112,29 @@ class Ctx:
     def find(self, pattern: str, flags: int = re.I) -> list[tuple[Clause, re.Match]]:
         out = []
         for c in self.clauses:
-            for m in re.finditer(pattern, c.text, flags):
+            for m in re.finditer(W(pattern), c.folded, flags):
                 out.append((c, m))
         return out
 
     def goods(self) -> bool:
         return bool(
-            re.search(r"\b(goods|products|components|equipment|hardware|devices)\b", self.text, re.I)
+            _search(
+                W(
+                    r"\b(?:goods|products|components|equipment|hardware|devices|rob[aeu]\b|robom|proizvod\w*|oprem\w*|uređaj\w*|materijal\w*)\b"
+                ),
+                self.folded,
+                re.I,
+            )
         ) or self.has("delivery")
 
     def law(self) -> str:
         found = self.facts("law")
         return found[0][1]["value"] if found else ""
+
+
+def _search(pattern: str, text: str, flags: int = re.I) -> re.Match | None:
+    """English and Serbian in one pattern; for Serbian the text has to be folded."""
+    return re.search(W(pattern), text, flags)
 
 
 def _quote(c: Clause, m: re.Match) -> str:
@@ -168,7 +196,10 @@ def late_interest_missing(x: Ctx) -> list[Hit]:
     pays = x.of_type("payment")
     if not pays:
         return []
-    if any(re.search(r"interest|late fee|late payment|overdue|default rate", c.text, re.I) for c in pays):
+    if any(
+        _search(r"interest|late fee|late payment|overdue|default rate|kamat|docnj", c.folded, re.I)
+        for c in pays
+    ):
         return []
     return [Hit(pays[0], pays[0].heading)]
 
@@ -184,7 +215,10 @@ def penalty_rate_high(x: Ctx) -> list[Hit]:
         if (
             v["unit"] == "day"
             and v["pct"] > x.params["max_per_day_pct"]
-            and ({"penalty"} & set(c.types) or re.search(r"penalt|liquidated|delay", c.text, re.I))
+            and (
+                {"penalty"} & set(c.types)
+                or _search(r"penalt|liquidated|delay|kazn|kasnj|zakasn|docnj", c.folded, re.I)
+            )
         ):
             out.append(Hit(c, f["quote"], extra=f"{v['pct']:g}% per day"))
     return out
@@ -195,9 +229,9 @@ def penalty_uncapped(x: Ctx) -> list[Hit]:
     out = []
     for c in x.of_type("penalty"):
         rates = c.facts.get("rate")
-        if rates and not re.search(
-            r"shall not exceed|not exceed|capped|maximum of|up to (?:a maximum of )?\d+\s*%|in total",
-            c.text,
+        if rates and not _search(
+            r"shall not exceed|not exceed|capped|maximum of|up to (?:a maximum of )?\d+\s*%|in total|" + CAP,
+            c.folded,
             re.I,
         ):
             out.append(Hit(c, rates[0]["quote"]))
@@ -208,13 +242,15 @@ def penalty_uncapped(x: Ctx) -> list[Hit]:
 def penalty_adjustable(x: Ctx) -> list[Hit]:
     law = x.law().lower()
     out = []
-    if not (x.of_type("penalty") or re.search(r"liquidated damages|penalt", x.text, re.I)):
+    if not (x.of_type("penalty") or _search(r"liquidated damages|penalt|ugovorn\w+ kazn", x.folded, re.I)):
         return out
-    found = [(c, m) for c, m in x.find(r"liquidated damages|penalt") if len(_quote(c, m)) >= 30]
+    found = [
+        (c, m) for c, m in x.find(r"liquidated damages|penalt|ugovorn\w+ kazn") if len(_quote(c, m)) >= 30
+    ]
     c, q = (found[0][0], _quote(*found[0])) if found else ((x.of_type("penalty") or x.clauses)[0], "")
-    if re.search(r"china|\bprc\b|people'?s republic", law):
+    if _search(r"china|\bprc\b|people'?s republic", law):
         out.append(Hit(c, q, extra="Chinese law", citations=[{"source": "cn-civil-code", "article": "585"}]))
-    if re.search(r"emirates|\buae\b|dubai|abu dhabi", law):
+    if _search(r"emirates|\buae\b|dubai|abu dhabi", law):
         out.append(Hit(c, q, extra="UAE law", citations=[{"source": "ae-civil", "article": "390"}]))
     return out
 
@@ -243,9 +279,9 @@ def liability_supplier_cap_low(x: Ctx) -> list[Hit]:
         if f["value"] < x.params["min_cap_pct"] and "liability" in c.types:
             out.append(Hit(c, f["quote"], extra=f"cap {f['value']}%"))
     for c in x.of_type("liability"):
-        m = re.search(
-            r"in no event shall[^.]{0,120}liable|excludes? (?:all|any) liability|no liability whatsoever",
-            c.text,
+        m = _search(
+            r"in no event shall[^.]{0,120}liable|excludes? (?:all|any) liability|no liability whatsoever|iskljucuje (?:svaku|bilo kakvu) odgovornost|ni u kom slucaju (?:nece odgovarati|ne odgovara)",
+            c.folded,
             re.I,
         )
         if m:
@@ -257,9 +293,12 @@ def liability_supplier_cap_low(x: Ctx) -> list[Hit]:
 def liability_consequential(x: Ctx) -> list[Hit]:
     out = []
     for c, m in x.find(
-        r"(?:indirect|consequential|special)[^.]{0,80}(?:damages|loss)|loss of (?:profit|revenue|business)"
+        r"(?:indirect|consequential|special)[^.]{0,80}(?:damages|loss)|loss of (?:profit|revenue|business)|(?:indirektn|posredn|posledicn)\w*[^.]{0,80}stet|izmakl\w* (?:dobit|korist)|izgubljen\w* dobit"
     ):
-        if re.search(r"liab|exclud|not be liable|no liability|disclaim", c.text, re.I):
+        no = r"ne odgovara|nece odgovarati|nije odgovor|nece biti odgovor|iskljuc|ne snosi"
+        if _search(r"liab|exclud|not be liable|no liability|disclaim", c.folded) or _search(
+            no, fold(_quote(c, m))
+        ):
             out.append(Hit(c, _quote(c, m)))
             break
     return out
@@ -269,12 +308,12 @@ def liability_consequential(x: Ctx) -> list[Hit]:
 def liability_gross_negligence(x: Ctx) -> list[Hit]:
     out = []
     for c, m in x.find(
-        r"(?:exclud|limit|no liability|not be liable)[^.]{0,150}(?:gross negligence|wilful|willful|intentional|fraud)"
+        r"(?:exclud|limit|no liability|not be liable)[^.]{0,150}(?:gross negligence|wilful|willful|intentional|fraud)|(?:iskljuc|ogranic|ne odgovara|nece odgovarati|nije odgovor)[^.]{0,150}(?:grub\w+ nepaznj|krajnj\w+ nepaznj|namer(?!ava)|prevar)"
     ):
         s = _quote(c, m)
-        if re.search(
-            r"except|other than|save for|nothing in this|does not (?:apply|limit)|shall not (?:apply|limit)",
-            s,
+        if _search(
+            r"except|other than|save for|nothing in this|does not (?:apply|limit)|shall not (?:apply|limit)|osim|izuzev|sem (?:u slucaju|ako|za)|ne vazi|ne odnosi se",
+            fold(s),
             re.I,
         ):
             continue
@@ -349,8 +388,9 @@ def _one_sided(x: Ctx, verbs: str, qualifier: str) -> list[Hit]:
     out = []
     for c, m in x.find(rf"\b{cp}\b[^.]{{0,100}}?(?:{verbs})[^.]{{0,160}}"):
         s = _quote(c, m)
-        if re.search(qualifier, s, re.I) and not re.search(
-            r"either party|each party|both parties|the parties may", s, re.I
+        if _search(qualifier, fold(s)) and not _search(
+            r"either party|each party|both parties|the parties may|obe (?:ugovorne )?stran|svaka (?:od )?(?:ugovorn\w+ )?stran|bilo koja (?:ugovorna )?stran|ugovorne strane mogu",
+            fold(s),
         ):
             out.append(Hit(c, s))
     return out
@@ -360,12 +400,13 @@ def _one_sided(x: Ctx, verbs: str, qualifier: str) -> list[Hit]:
 def unilateral_change(x: Ctx) -> list[Hit]:
     hits = _one_sided(
         x,
-        r"may|reserves? the right to|is entitled to|shall be entitled to",
-        r"(?:change|modify|amend|adjust|revise|increase)[^.]{0,60}(?:price|fee|rate|terms|conditions|specification)",
+        r"may|reserves? the right to|is entitled to|shall be entitled to|(?<!ne )moze|zadrzava\w* pravo|\bima pravo|ovlascen",
+        r"(?:change|modify|amend|adjust|revise|increase)[^.]{0,60}(?:price|fee|rate|terms|conditions|specification)|(?:promen|izmen|menja|poveca|korigu|uskladi|prilagod)[^.]{0,60}(?:cen|uslov|naknad|tarif|specifikacij)",
     )
     for h in hits:
-        if re.search(r"without (?:prior )?notice|sole discretion|at any time", h.quote, re.I):
-            h.severity = "red" if re.search(r"without (?:prior )?notice", h.quote, re.I) else None
+        silent = W(r"without (?:prior )?notice|bez (?:prethodn\w+ |ikakv\w+ )*(?:obavest|najav|saglasnost)")
+        if _search(silent, fold(h.quote)):
+            h.severity = "red"
     return hits
 
 
@@ -373,8 +414,12 @@ def unilateral_change(x: Ctx) -> list[Hit]:
 def termination_one_sided(x: Ctx) -> list[Hit]:
     return _one_sided(
         x,
-        r"may terminate|may cancel|may withdraw|right to terminate",
-        r"for convenience|at any time|without (?:cause|reason|notice)|sole discretion",
+        W(
+            r"may terminate|may cancel|may withdraw|right to terminate|(?:(?<!ne )moze|zadrzava\w* pravo|\bima pravo)[^.]{0,60}(?:raskin|raskid|otkaz|otkaž|odusta)"
+        ),
+        r"for convenience|at any time|without (?:cause|reason|notice)|sole discretion|u (?:svakom|bilo ko(?:m|jem)) trenutku|u svako doba|bez (?:navođenja |obrazlozenja |ikakvog )?razlog|bez otkazn|bez obrazlozenj|bez obavest".replace(
+            "đ", "(?:đ|dj?)"
+        ).replace("nj", "(?:nj|ǌ)"),
     )
 
 
@@ -382,8 +427,8 @@ def termination_one_sided(x: Ctx) -> list[Hit]:
 def assignment_one_sided(x: Ctx) -> list[Hit]:
     return _one_sided(
         x,
-        r"may assign|may subcontract|may transfer|shall be entitled to assign|may delegate",
-        r"without (?:[\w'’]+ ){0,4}(?:consent|approval)",
+        r"may assign|may subcontract|may transfer|shall be entitled to assign|may delegate|(?:(?<!ne )moze|zadrzava\w* pravo|\bima pravo)[^.]{0,60}(?:ustupi|prene[st]|poveri|angazuj|angazova)",
+        r"without (?:[\w'’]+ ){0,4}(?:consent|approval)|bez [^.]{0,60}saglasnost",
     )
 
 
@@ -432,7 +477,8 @@ def forum_outside(x: Ctx) -> list[Hit]:
     out = []
     for c, f in x.facts("forum"):
         place = f["value"].get("place", "").lower()
-        if place and not any(a in place for a in approved):
+        place += " " + EN_CITY.get(f["value"].get("place", ""), "")
+        if place.strip() and not any(fold(a) in fold(place) for a in approved):
             out.append(Hit(c, f["quote"], extra=f["value"]["place"]))
     return out
 
@@ -442,7 +488,9 @@ def forum_outside(x: Ctx) -> list[Hit]:
 
 @check("incoterms_missing")
 def incoterms_missing(x: Ctx) -> list[Hit]:
-    return [] if x.facts("incoterm") or not x.goods() else [Hit(None, "", extra="no Incoterms rule found")]
+    if x.facts("incoterm") or not x.goods() or _search(r"\bfranko\b|\bparitet", x.folded):
+        return []  # "franko skladište kupca" names the place and who pays the carriage
+    return [Hit(None, "", extra="no Incoterms rule found")]
 
 
 @check("incoterms_place_missing")
@@ -471,15 +519,17 @@ def incoterms_version(x: Ctx) -> list[Hit]:
             )
         elif v["version"] and v["version"] != incoterms.VERSION:
             out.append(Hit(c, f["quote"], extra=f"Incoterms {v['version']}"))
-        elif not v["version"] and not re.search(r"incoterms", x.text, re.I):
+        elif not v["version"] and not _search(r"in[ck]oterms", x.folded, re.I):
             out.append(Hit(c, f["quote"], extra=f"{v['code']} without the Incoterms edition"))
     return out[:3]
 
 
 @check("incoterms_mode")
 def incoterms_mode(x: Ctx) -> list[Hit]:
-    if not re.search(
-        r"container|air ?freight|by air|truck|road|rail|courier|CMR|\bAWB\b|air waybill", x.text, re.I
+    if not _search(
+        r"container|air ?freight|by air|truck|road|rail|courier|CMR|\bAWB\b|air waybill|kontejner|avion|kamion|drumsk|zeleznic",
+        x.folded,
+        re.I,
     ):
         return []
     return [
@@ -544,24 +594,28 @@ def retention_of_title_missing(x: Ctx) -> list[Hit]:
 
 @check("data_processing_missing")
 def data_processing_missing(x: Ctx) -> list[Hit]:
-    hit = re.search(r"personal data|data subject|\bGDPR\b", x.text, re.I)
-    if not hit or re.search(
-        r"data processing (?:agreement|addendum)|\bDPA\b|article 28|standard contractual clauses|\bSCCs?\b",
-        x.text,
+    hit = _search(
+        r"personal data|data subject|\bGDPR\b|poda[ct]\w* o licnosti|licn\w+ poda[ct]", x.folded, re.I
+    )
+    if not hit or _search(
+        r"data processing (?:agreement|addendum)|\bDPA\b|article 28|standard contractual clauses|\bSCCs?\b|(?:ugovor|sporazum|aneks)\w* o obradi",
+        x.folded,
         re.I,
     ):
         return []
-    found = x.find(r"personal data|data subject|GDPR")
+    found = x.find(r"personal data|data subject|GDPR|poda[ct]\w* o licnosti|licn\w+ poda[ct]")
     return [Hit(found[0][0], _quote(*found[0]))]
 
 
 @check("data_transfer")
 def data_transfer(x: Ctx) -> list[Hit]:
     for c, m in x.find(
-        r"outside (?:of )?(?:the )?(?:EEA|European Economic Area|EU|European Union)|third countr(?:y|ies)"
+        r"outside (?:of )?(?:the )?(?:EEA|European Economic Area|EU|European Union)|third countr(?:y|ies)|poda[ct][^.]{0,100}(?:(?:izvan|van) (?:teritorije )?(?:republike )?(?:srbije|evropsk|eu\b|eep\b)|trec\w+ (?:zemlj|drzav))"
     ):
-        if not re.search(
-            r"standard contractual clauses|\bSCCs?\b|adequacy|binding corporate rules", x.text, re.I
+        if not _search(
+            r"standard contractual clauses|\bSCCs?\b|adequacy|binding corporate rules|standardn\w+ ugovorn\w+ klauzul|primeren\w+ niv",
+            x.folded,
+            re.I,
         ):
             return [Hit(c, _quote(c, m))]
     return []
@@ -569,7 +623,9 @@ def data_transfer(x: Ctx) -> list[Hit]:
 
 @check("sanctions_clause_missing")
 def sanctions_clause_missing(x: Ctx) -> list[Hit]:
-    if x.has("sanctions") or re.search(r"sanction|export control|embargo", x.text, re.I):
+    if x.has("sanctions") or _search(
+        r"sanction|export control|embargo|sankcij|kontrol\w+ izvoz|izvozn\w+ kontrol", x.folded, re.I
+    ):
         return []
     return [Hit(None, "", extra="no sanctions or export-control clause found")]
 
@@ -580,14 +636,15 @@ def embargo_mention(x: Ctx) -> list[Hit]:
     names = [n.lower() for n in x.params.get("countries", [])]
     for c in x.clauses:
         for name in names:
-            m = re.search(rf"\b{re.escape(name)}\b", c.text, re.I)
+            local = f"|{EMBARGO_SR[name]}" if name in EMBARGO_SR else ""
+            m = _search(rf"\b(?:{re.escape(name)}\b{local})", c.folded)
             if m and name not in seen:
                 seen.add(name)
                 s = _quote(c, m)
                 benign = bool(
-                    re.search(
-                        r"shall not|must not|prohibit|no re-?export|not (?:be )?(?:sold|exported|re-?exported|resold)|undertakes not",
-                        s,
+                    _search(
+                        r"shall not|must not|prohibit|no re-?export|not (?:be )?(?:sold|exported|re-?exported|resold)|undertakes not|zabranj|\bne sme|\bnece\b|ne moze|obavezuje se da ne",
+                        fold(s),
                         re.I,
                     )
                 )
@@ -609,13 +666,21 @@ def confidentiality_missing(x: Ctx) -> list[Hit]:
 
 
 def _saas(x: Ctx) -> bool:
-    return bool(re.search(r"\bsaas\b|subscription|cloud|software as a service|hosted service", x.text, re.I))
+    return bool(
+        _search(
+            r"\bsaas\b|subscription|cloud|software as a service|hosted service|pretplat|softver kao uslug",
+            x.folded,
+            re.I,
+        )
+    )
 
 
 @check("saas_data_exit")
 def saas_data_exit(x: Ctx) -> list[Hit]:
-    if not _saas(x) or re.search(
-        r"(?:return|export|retriev|delet|migrat)\w*[^.]{0,80}(?:data|content)", x.text, re.I
+    if not _saas(x) or _search(
+        r"(?:return|export|retriev|delet|migrat)\w*[^.]{0,80}(?:data|content)|(?:izvoz|izvez|eksport|preuz|vrac|vrat|brisa|obrisa|migracij)\w*[^.]{0,80}poda[ct]",
+        x.folded,
+        re.I,
     ):
         return []
     return [Hit(None, "", extra="no way to get your data out on termination")]
@@ -623,7 +688,9 @@ def saas_data_exit(x: Ctx) -> list[Hit]:
 
 @check("saas_service_level")
 def saas_service_level(x: Ctx) -> list[Hit]:
-    if not _saas(x) or re.search(r"uptime|availability|service level|\bSLA\b", x.text, re.I):
+    if not _saas(x) or _search(
+        r"uptime|availability|service level|\bSLA\b|dostupnost|raspolozivost|niv\w+ uslug", x.folded, re.I
+    ):
         return []
     return [Hit(None, "", extra="no uptime or service level")]
 
@@ -631,7 +698,7 @@ def saas_service_level(x: Ctx) -> list[Hit]:
 @check("delivery_date_vague")
 def delivery_date_vague(x: Ctx) -> list[Hit]:
     for c, m in x.find(
-        r"(?:approximate|approximately|estimated|indicative|non-binding|about)\s+(?:delivery|dispatch|lead)|delivery (?:dates?|times?) (?:is|are|shall be) (?:approximate|estimated|indicative|non-binding)"
+        r"(?:approximate|approximately|estimated|indicative|non-binding|about)\s+(?:delivery|dispatch|lead)|delivery (?:dates?|times?) (?:is|are|shall be) (?:approximate|estimated|indicative|non-binding)|(?:okvirn|orijentacion|priblizn|procenjen)\w*[^.]{0,30}(?:rok|datum|isporu)|rok\w* isporuke[^.]{0,40}(?:okvirn|orijentacion|priblizn|neobavezuj|procenjen)"
     ):
         return [Hit(c, _quote(c, m))]
     return []

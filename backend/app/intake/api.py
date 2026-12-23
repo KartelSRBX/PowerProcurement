@@ -11,7 +11,7 @@ from app.config import Settings, get_settings
 from app.db import get_session
 from app.intake.mailbox import InboundEmail
 from app.intake.schemas import ParsedRequest
-from app.intake.service import confirm_request, intake_email
+from app.intake.service import RequestInUse, confirm_request, intake_email
 from app.models import CustomerRequest
 
 router = APIRouter(prefix="/requests", tags=["requests"])
@@ -71,5 +71,7 @@ def confirm(request_id: int, body: ConfirmIn, session: Session = Depends(get_ses
         return _out(confirm_request(session, request_id, body.confirmed_by, body.corrected))
     except LookupError as exc:
         raise HTTPException(404, "request not found") from exc
+    except RequestInUse as exc:
+        raise HTTPException(409, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc

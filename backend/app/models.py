@@ -347,6 +347,11 @@ class PurchaseOrder(Base):
     approved_by: Mapped[str] = mapped_column(String(128), nullable=False)
     second_by: Mapped[str | None] = mapped_column(String(128))  # the second person, when the risk rules asked
     invoice_requested_by: Mapped[str | None] = mapped_column(String(128))
+    # the two letters as they were sent; empty for orders placed before they were kept
+    letter_subject: Mapped[str | None] = mapped_column(String(998))
+    letter_body: Mapped[str | None] = mapped_column(Text)
+    invoice_subject: Mapped[str | None] = mapped_column(String(998))
+    invoice_body: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # delivery record: when the supplier is expected to deliver, and where the goods are
     promised_date: Mapped[date | None] = mapped_column(Date)

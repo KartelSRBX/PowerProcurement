@@ -6,9 +6,21 @@ from app.ai.base import AIAdapter
 from app.config import Settings
 from app.intake.mailbox import InboundEmail
 from app.intake.schemas import ParsedRequest
-from app.models import AuditLog, CustomerRequest, RequestItem
+from app.models import (
+    AuditLog,
+    CustomerQuote,
+    CustomerRequest,
+    Offer,
+    PurchaseOrder,
+    RequestItem,
+    Rfq,
+)
 
 PROMPT_ID, PROMPT_VERSION = "intake", "v1"
+
+
+class RequestInUse(Exception):
+    """The items cannot change any more: suppliers or the customer have already seen them."""
 
 
 def intake_email(
@@ -83,11 +95,21 @@ def confirm_request(
         raise LookupError(request_id)
     if not confirmed_by.strip():
         raise ValueError("confirmed_by is required")
-    if corrected is not None:
-        row.parsed = corrected.model_dump(mode="json")
+    new = corrected.model_dump(mode="json") if corrected is not None else row.parsed
+    used = any(
+        session.scalar(select(m.id).where(m.request_id == request_id).limit(1))
+        for m in (Offer, CustomerQuote, PurchaseOrder)
+    ) or session.scalar(select(Rfq.id).where(Rfq.request_id == request_id, Rfq.status != "rejected").limit(1))
+    if used and new.get("items") != row.parsed.get("items"):
+        raise RequestInUse(
+            "letters, offers or a quote were already made for these items, so they cannot be changed: "
+            "create a new request with the new items"
+        )
+    row.parsed = new
     row.status, row.confirmed_by = "confirmed", confirmed_by
     session.flush()
-    sync_items(session, row)
+    if not used:  # offers point at the item rows, which are written anew here
+        sync_items(session, row)
     session.add(
         AuditLog(
             actor="human",

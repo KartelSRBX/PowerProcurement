@@ -445,8 +445,26 @@ def analyse(session: Session, person: str, contract_id: int) -> dict[str, Any]:
     session.flush()
 
     made, seen = 0, set()
+    readable = analysis.languages(c.text)
+    if not readable:  # "nothing found" would read as "nothing wrong"
+        quote_key = ("language", "")
+        f = ContractFinding(
+            contract_id=c.id,
+            rule_key="language",
+            severity="red",
+            title="Not checked: the text is neither English nor Serbian",
+            quote="",
+            risk="The rules read English and Serbian only, so nothing in this contract was checked.",
+            suggest="Have a person or a lawyer read it, or allow the AI to read it.",
+            citations=[],
+            by="rules",
+        )
+        if quote_key in kept:
+            f.state, f.decided_by, f.decided_at, f.note = kept[quote_key]
+        session.add(f)
+        made = 1
     for r in session.scalars(select(LegalRule).where(LegalRule.enabled.is_(True))):
-        if r.role not in ("both", c.role) or r.key not in playbook.CHECKS:
+        if r.role not in ("both", c.role) or r.key not in playbook.CHECKS or not readable:
             continue
         ctx = playbook.Ctx(role=c.role, text=c.text, clauses=clauses, params=r.params, settings=settings)
         for h in playbook.CHECKS[r.key](ctx):

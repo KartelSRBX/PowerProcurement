@@ -859,6 +859,8 @@ def create_po(
         status="sent",
         approved_by=by,
         second_by=second_by.strip() if second_by else None,
+        letter_subject=subject,
+        letter_body=body,
     )
     session.add(po)
     try:
@@ -1010,7 +1012,7 @@ def request_invoice(
     taken = session.execute(
         update(PurchaseOrder)
         .where(PurchaseOrder.id == po_id, PurchaseOrder.invoice_requested_by.is_(None))
-        .values(invoice_requested_by=by)
+        .values(invoice_requested_by=by, invoice_subject=subject, invoice_body=body)
     )
     session.commit()
     if taken.rowcount != 1:
@@ -1020,7 +1022,9 @@ def request_invoice(
     except Exception:
         session.rollback()
         session.execute(
-            update(PurchaseOrder).where(PurchaseOrder.id == po_id).values(invoice_requested_by=None)
+            update(PurchaseOrder)
+            .where(PurchaseOrder.id == po_id)
+            .values(invoice_requested_by=None, invoice_subject=None, invoice_body=None)
         )
         session.commit()
         raise

@@ -15,7 +15,7 @@ export default function Today() {
   return (
     <>
       <h1>{tr("Today")}{" "}<span className={`tag ${v.total ? "warn" : "ok"}`}>{v.total ? tr("{0} to look at", v.total) : tr("nothing waiting")}</span></h1>
-      <p className="muted">{trn("{0}. This page only collects what other pages already track; each line opens the place where it is handled. Limits (days of silence, days before an offer or a contract runs out) are in Settings.", new Date(v.date + "T00:00:00").toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</p>
+      <p className="muted">{trn("{0}. This page only collects what other pages already track; each line opens the place where it is handled. Limits (days of silence, days before an offer or a contract runs out) are in Settings.", new Date(v.date + "T00:00:00").toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }).replace(/\.$/, ""))}</p>
       {busy.map((s: any) => (
         <section key={s.key} data-testid={`sum-${s.key}`}>
           <h2><Link href={s.href}>{tb(s.title)}</Link> <span className="tag warn">{s.count}</span></h2>

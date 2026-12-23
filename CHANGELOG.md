@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-From a demo to something a company can pilot. 501 tests, migrations 0032 to 0034.
+From a demo to something a company can pilot. 533 tests, migrations 0032 to 0035.
 
 ### Added
 - **Real sending.** Approved letters can leave through the company's own mail server, encrypted only, to an allow-list of addresses or domains;
@@ -15,6 +15,8 @@ From a demo to something a company can pilot. 501 tests, migrations 0032 to 0034
 - **AI documents per month**, counted against the number included in the subscription; nothing stops above it.
 - **Company installation** (`docker-compose.client.yml`): own database password, sign-in on, no demo data, first administrator created on the
   sign-in page. CI starts it on every push.
+- **Serbian contracts in the Legal tab**, Latin (with or without diacritics) and Cyrillic, by the same rules as English. A contract in any
+  other language gets a red remark that it was not checked.
 - **SEF checklist:** import and export customs declarations from 2027, read in the adopted law.
 
 ### Fixed
@@ -22,6 +24,10 @@ From a demo to something a company can pilot. 501 tests, migrations 0032 to 0034
 - After a cancelled order a new one can be placed for the same request.
 - An invoice in a currency the app has no rate for is refused before it is saved.
 - Prices from Excel keep all their digits; price lists read Serbian and English number formats and refuse an ambiguous number.
+- Mail from the inbox is marked as read only after it was stored; a mail with an unknown encoding or without a Message-ID is no longer lost, and
+  one that fails does not stop the rest. HTML-only mail is turned into plain text.
+- The items of a request cannot change after letters, offers or a quote were made for them.
+- Mail shows the order and invoice letters as they were sent.
 - A total that differs from the sum of the item prices is flagged when the offer is entered.
 - Requests with a body must be JSON, which closes a way around the cross-site check at sign-in.
 - The API, the panel and the demo inbox listen on this machine only.

@@ -96,7 +96,7 @@ function Contracts() {
           {pf.auto_renewing.length > 0 && <><h2 style={{ marginTop: "1rem" }}>{tr("Renew automatically")}</h2>
             {pf.auto_renewing.map((x: any) => <div key={x.id}><Link href={`/legal/contracts/${x.id}`}>{tb(x.title)}</Link></div>)}</>}
           {pf.counterparties.length > 0 && <><h2 style={{ marginTop: "1rem" }}>{tr("Risk by other party")}</h2>
-            <table><tbody>{pf.counterparties.map((c: any) => <tr key={c.counterparty}><td>{c.counterparty}</td><td className="num">{c.contracts}</td><td className="num">{trn("score {0}", c.average_score)}</td></tr>)}</tbody></table></>}
+            <table><tbody>{pf.counterparties.map((c: any) => <tr key={c.counterparty}><td>{c.counterparty === "(no name)" ? tr("(no name)") : c.counterparty}</td><td className="num">{c.contracts}</td><td className="num">{trn("score {0}", c.average_score)}</td></tr>)}</tbody></table></>}
         </section>
       </div>
 
@@ -105,7 +105,7 @@ function Contracts() {
           <table><thead><tr><th>{tr("Title")}</th><th>{tr("Other party")}</th><th>{tr("Side")}</th><th>{tr("Law")}</th><th>{tr("Forum")}</th><th>{tr("Payment")}</th><th>{tr("Incoterms")}</th><th>{tr("Risks")}</th><th>{tr("Score")}</th></tr></thead>
             <tbody>{pf.table.map((t: any) => <tr key={t.id}>
               <td><Link href={`/legal/contracts/${t.id}`}>{tb(t.title)}</Link></td><td>{t.counterparty}</td><td>{tb(ROLE_LABEL[t.role])}</td>
-              <td>{t.law ?? "—"}</td><td>{t.forum ?? "—"}</td><td className="num">{t.payment_days != null ? `${t.payment_days} d` : "—"}</td>
+              <td>{t.law ? tb(t.law) : "—"}</td><td>{t.forum ? tb(t.forum) : "—"}</td><td className="num">{t.payment_days != null ? tr("{0} days", t.payment_days) : "—"}</td>
               <td>{t.incoterms.map((x: string) => tb(x)).join(", ") || "—"}</td>
               <td>{t.red > 0 && <span className="sev red">{t.red}</span>} {t.yellow > 0 && <span className="sev yellow">{t.yellow}</span>}</td>
               <td className="num">{t.score}</td></tr>)}</tbody></table>}

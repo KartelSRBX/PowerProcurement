@@ -1,12 +1,17 @@
 """Reading a contract without a model: split it into clauses, give each a type, and pull out the facts the
 rules need (days, percentages, governing law, Incoterms). Every fact keeps the exact sentence it came from,
-so a remark can quote the contract word for word. English text only for now."""
+so a remark can quote the contract word for word. English is read here, Serbian in serbian.py; `languages` says
+which of the two a text is in, and a text in neither must not be judged by these rules."""
 
 # ruff: noqa: E501
 
 import re
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Any
+
+from app.legal import serbian
+from app.legal.serbian import fold
 
 CLAUSE_TYPES = [
     "payment",
@@ -141,9 +146,9 @@ SEA_TERMS = {"FAS", "FOB", "CFR", "CIF"}
 _PLACE = r"[A-Z][A-Za-z'’]+(?:(?:\s+|\s+(?:of|and|the)\s+)[A-Z][A-Za-z'’]+){0,4}"
 _CODES = "EXW|FCA|FAS|FOB|CPT|CIP|CFR|CIF|DAP|DPU|DDP|DAT|DAF|DES|DEQ|DDU|CNF|C&F"
 _HEADING_NUM = re.compile(
-    r"^\s*(?:(?:article|section|clause)\s+)?(\d{1,2}(?:\.\d{1,2})?)[.)]?\s+(?=[A-Z(\"'])", re.I
+    r"^\s*(?:(?:article|section|clause)\s+)?(\d{1,2}(?:\.\d{1,2})?)[.)]?\s+(?=[A-ZđǉǌǆĐ(\"'])", re.I
 )
-_HEADING_WORD = re.compile(r"^\s*(?:article|section|clause)\s+(\d{1,2})\b[.:\-–]?\s*(.*)$", re.I)
+_HEADING_WORD = re.compile(r"^\s*(?:article|section|clause|clan|clanak)\s+(\d{1,2})\b[.:\-–]?\s*(.*)$", re.I)
 
 
 @dataclass
@@ -155,9 +160,28 @@ class Clause:
     types: list[str] = field(default_factory=list)
     facts: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
+    @cached_property
+    def folded(self) -> str:
+        """The text in plain lower-case Latin letters, position for position; patterns are matched on it."""
+        return fold(self.text)
+
     @property
     def clause_type(self) -> str:
         return self.types[0] if self.types else "other"
+
+
+_ABBREVIATIONS = ("d.o.o.", "a.d.", "cl.", "st.", "tac.", "br.", "tzv.", "npr.", "sl.", "god.")
+
+
+def _stop(text: str, start: int, end: int | None = None) -> int:
+    """The next (or, with `end`, the last) ". " that ends a sentence and not an abbreviation."""
+    marks = [m.start() for m in re.finditer(r"\. ", text[start:end])]
+    marks = [
+        start + i
+        for i in marks
+        if not fold(text[max(0, start + i - 6) : start + i + 1]).endswith(_ABBREVIATIONS)
+    ]
+    return -1 if not marks else marks[0] if end is None else marks[-1]
 
 
 def number(token: str) -> int | None:
@@ -169,9 +193,9 @@ def number(token: str) -> int | None:
 
 def sentence(text: str, start: int, end: int, limit: int = 320) -> str:
     """The sentence (or line) that holds text[start:end], as written, trimmed to a readable length."""
-    left = max(text.rfind(". ", 0, start), text.rfind("\n", 0, start), text.rfind("; ", 0, start))
+    left = max(_stop(text, 0, start), text.rfind("\n", 0, start), text.rfind("; ", 0, start))
     left = 0 if left < 0 else left + 1
-    rights = [i for i in (text.find(". ", end), text.find("\n", end), text.find("; ", end)) if i >= 0]
+    rights = [i for i in (_stop(text, end), text.find("\n", end), text.find("; ", end)) if i >= 0]
     right = min(rights) + 1 if rights else len(text)
     out = text[left:right].strip()
     if len(out) > limit:
@@ -185,12 +209,18 @@ def split(text: str) -> list[Clause]:
     lines = [(m.start(), m.group(0)) for m in re.finditer(r"[^\n]*", text) if m.group(0).strip()]
     marks: list[tuple[int, str, int]] = []  # (offset, heading line, depth)
     for off, line in lines:
-        m = _HEADING_WORD.match(line) or _HEADING_NUM.match(line)
+        plain = fold(line)
+        m = _HEADING_WORD.match(plain) or _HEADING_NUM.match(plain)
         if m and len(line) < 4000:
             depth = m.group(1).count(".") + 1
             marks.append((off, line.strip()[:200], depth))
         elif line.strip().isupper() and 3 <= len(line.strip()) <= 70 and not line.strip().isdigit():
             marks.append((off, line.strip(), 1))
+    # "CENA I PLAĆANJE" and then "Član 3." on the next line: the title belongs to the article below it
+    for i in range(len(marks) - 1, 0, -1):
+        (above, title, _), (off, heading, depth) = marks[i - 1], marks[i]
+        if re.match(r"clan(?:ak)?\s", fold(heading)) and text[above:off].strip() == title and title.isupper():
+            marks[i - 1 : i + 1] = [(above, f"{heading} {title}"[:200], depth)]
     spans: list[tuple[int, str, int]] = marks
     if len(marks) < 2:
         spans = []
@@ -208,19 +238,21 @@ def split(text: str) -> list[Clause]:
     return clauses
 
 
-def classify(clauses: list[Clause]) -> None:
+def classify(clauses: list[Clause], serbian_text: bool = False) -> None:
     """Give each clause its types. A heading hit weighs more than a hit in the body; sub-clauses such as 5.1
     take the type of the heading above them when their own words say nothing."""
     parent_types: list[str] = []
     for c in clauses:
         score: dict[str, int] = {}
-        head, body = c.heading.lower(), c.text.lower()
+        head, body = fold(c.heading), c.folded
         for kind, words in _KEYWORDS.items():
             n = sum(3 for w in words if w in head) + min(sum(body.count(w) for w in words), 4)
+            if serbian_text:
+                n += min(3 * serbian.hits(kind, head), 6) + min(serbian.hits(kind, body), 4)
             if n >= 2:
                 score[kind] = n
         top_level = bool(
-            re.match(r"^\s*(?:(?:article|section|clause)\s+)?\d{1,2}[.)]?\s", c.heading, re.I)
+            re.match(r"^\s*(?:(?:article|section|clause|clan|clanak)\s+)?\d{1,2}[.)]?(?:\s|$)", head)
         ) and not re.match(r"^\s*\d{1,2}\.\d", c.heading)
         if score:
             c.types = sorted(score, key=lambda k: -score[k])
@@ -230,12 +262,14 @@ def classify(clauses: list[Clause]) -> None:
             parent_types = c.types
 
 
-def _facts(c: Clause) -> None:
+def _facts(c: Clause, serbian_text: bool = False) -> None:
     t = c.text
 
     def add(kind: str, value: Any, m: re.Match) -> None:
         c.facts.setdefault(kind, []).append({"value": value, "quote": sentence(t, m.start(), m.end())})
 
+    if serbian_text:
+        serbian.facts(t, c.folded, c.types, add, lambda m: sentence(t, m.start(), m.end()))
     if "payment" in c.types or re.search(r"\binvoice", t, re.I):
         for m in re.finditer(rf"(?:within|in|after|not later than|no later than|net)\s*{_DAYS}", t, re.I):
             n = number(m.group("n"))
@@ -347,11 +381,21 @@ def _facts(c: Clause) -> None:
     for m in re.finditer(rf"\b({_CODES})\b", t):
         rest = t[m.end() : m.end() + 90]
         version = re.search(
-            r"Incoterms[®]?\s*(?:\()?\s*(20\d\d|2000|1990)", t[max(0, m.start() - 40) : m.end() + 60], re.I
+            r"In[ck]oterms[®]?\s*(?:\()?\s*(20\d\d|2000|1990)",
+            c.folded[max(0, m.start() - 40) : m.end() + 60],
+            re.I,
         )
-        rest_clean = re.sub(r"\(?\s*Incoterms[^)\n,]*\)?", " ", rest, flags=re.I)
+        rest_clean = re.sub(r"\(?\s*(?:Incoterms|Инкотермс)[^)\n,]*\)?", " ", rest, flags=re.I)
         p = re.match(
-            r"[\s,:\-–]*(?:at |in )?(?P<v>[A-Z][a-zA-Z\-']+(?:\s+[A-Z][a-zA-Z\-']+){0,3})", rest_clean
+            r"[\s,:\-–]*(?:at |in )?(?P<v>[A-ZČĆŠŽĐА-ШЂЈЉЊЋЏ][\w\-']+(?:\s+[A-ZČĆŠŽĐА-ШЂЈЉЊЋЏ][\w\-']+){0,3})",
+            rest_clean,
+        ) or (
+            re.match(
+                r"[\s,:\-–]*(?P<v>(?:skladišt|skladist|magacin|fabri|lager|складишт|магацин|фабри)\w*(?:\s+\w+)?)",
+                rest_clean,
+            )
+            if serbian_text
+            else None
         )
         place = p.group("v") if p and p.group("v").upper() not in _CODES.split("|") else ""
         add(
@@ -367,14 +411,23 @@ def _facts(c: Clause) -> None:
         add("retention_of_title", True, m)
 
 
+def languages(text: str) -> list[str]:
+    """The languages of a text that the rules can read: en, sr, both (a two-column contract) or none."""
+    folded = fold(text)
+    words = re.findall(r"[^\W\d_]+", folded)
+    english = sum(w in ("the", "of", "and", "to", "shall", "is", "by", "any", "this", "or") for w in words)
+    out = ["en"] if not words or english / len(words) > 0.05 else []
+    return out + (["sr"] if serbian.is_serbian(folded) else [])
+
+
 def analyse(text: str) -> list[Clause]:
-    clauses = split(text)
-    classify(clauses)
+    clauses, sr = split(text), "sr" in languages(text)
+    classify(clauses, sr)
     for c in clauses:
-        _facts(c)
+        _facts(c, sr)
     return clauses
 
 
 def incoterms_version(text: str) -> str:
-    m = re.search(r"Incoterms[®]?\s*(?:\()?\s*(20\d\d|2000|1990)", text, re.I)
+    m = re.search(r"In[ck]oterms[®]?\s*(?:\()?\s*(20\d\d|2000|1990)", fold(text))
     return m.group(1) if m else ""

@@ -234,3 +234,33 @@ def test_a_new_installation_with_sign_in_on_lets_the_first_person_make_the_admin
     assert client.get("/requests").status_code == 200
     client.cookies.clear()
     assert client.post("/auth/bootstrap", json=first | {"name": "Eve Second"}).status_code == 409
+
+
+# ---- items after the customer has agreed, and the letters shown in Mail ----
+
+
+def test_items_cannot_change_once_suppliers_or_the_customer_have_seen_them(client):  # noqa: F811
+    rid, _ = _accepted(client)
+    row = next(r for r in client.get("/requests").json() if r["id"] == rid)
+    other = row["parsed"] | {"items": [row["parsed"]["items"][0] | {"quantity": 9999}]}
+    r = client.post(f"/requests/{rid}/confirm", json={"confirmed_by": "kartel", "corrected": other})
+    assert r.status_code == 409 and "create a new request" in r.json()["detail"]
+    assert next(r for r in client.get("/requests").json() if r["id"] == rid)["parsed"] == row["parsed"]
+    # the same items again are fine, and the offers still point at them
+    same = client.post(f"/requests/{rid}/confirm", json={"confirmed_by": "k", "corrected": row["parsed"]})
+    assert same.status_code == 200 and _order(client, rid).status_code == 200
+
+
+def test_mail_shows_the_order_and_invoice_letters_as_they_were_sent(client):  # noqa: F811
+    rid, _ = _accepted(client)
+    po = _order(client, rid).json()
+    client.post(
+        f"/orders/{po['id']}/invoice-request",
+        json={"approved_by": "kartel", "subject": "Molimo fakturu", "body": "Pošaljite fakturu."},
+    )
+    sent = {m["key"]: m for m in client.get("/mail").json()}
+    order, invoice = sent[f"po:{po['id']}"], sent[f"invoice:{po['id']}"]
+    row = client.session.get(PurchaseOrder, po["id"])
+    assert order["subject"] == row.letter_subject and f"PP-{rid:05d}" in order["subject"] + order["body"]
+    assert "Approved by" not in order["body"]
+    assert (invoice["subject"], invoice["body"]) == ("Molimo fakturu", "Pošaljite fakturu.")
