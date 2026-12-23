@@ -103,6 +103,10 @@ class Supplier(Base):
         String(32)
     )  # prepayment | on_delivery | deferred | credit
     contract_note: Mapped[str | None] = mapped_column(String(300))
+    # law on trade practices (food, household goods): None until a person says whether the supplier is covered
+    trade_law_covered: Mapped[bool | None] = mapped_column(Boolean)
+    contract_signed_on: Mapped[date | None] = mapped_column(Date)
+    contract_ends_on: Mapped[date | None] = mapped_column(Date)  # None: no end date
     has_credit_line: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     credit_line_note: Mapped[str | None] = mapped_column(String(300))
     rebates: Mapped[str | None] = mapped_column(String(300))

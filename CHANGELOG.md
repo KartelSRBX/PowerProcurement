@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-From a demo to something a company can pilot. 543 tests, migrations 0032 to 0036.
+From a demo to something a company can pilot. 558 tests, migrations 0032 to 0037.
 
 ### Added
 - **Real sending.** Approved letters can leave through the company's own mail server, encrypted only, to an allow-list of addresses or domains;
@@ -11,6 +11,8 @@ From a demo to something a company can pilot. 543 tests, migrations 0032 to 0036
   price without VAT, the VAT and the total.
 - **The order as PDF and Excel**, attached to the order letter and kept as sent, with a preview before the approval. The letter itself now names
   unit prices, delivery and payment terms. The Excel file can be loaded into PowerImport without AI.
+- **Law on trade practices (2027).** Suppliers without a written contract by 31 March are listed and shown on Today; the contract check knows the
+  longest payment terms for a buyer in Serbia (60 days, 30 for perishable food); a checklist with quotes from the law.
 - **Serbian interface.** The whole panel and the server's messages, with a language switch; the build fails on a text without a translation.
 - **Scans and photos.** A supplier's scanned PDF or photo is read by the AI: transcript first, then the form, always with a warning to compare.
 - **Live check.** `python -m app.ai.livecheck` runs every AI step once on a real key and reports what passed and the tokens used.

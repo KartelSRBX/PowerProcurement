@@ -314,6 +314,14 @@ CATALOG: list[dict[str, Any]] = [
         ["payment", "interest"],
     ),
     _other(
+        "rs-trade-practices",
+        "RS",
+        "law",
+        "Law on Trade Practices for Certain Products (Zakon o trgovačkim praksama za određene vrste proizvoda, Sl. glasnik RS 35/2026)",
+        "Trade Practices Law (RS)",
+        ["food", "payment", "supplier", "sale"],
+    ),
+    _other(
         "rs-trade", "RS", "law", "Law on Trade (Zakon o trgovini)", "Law on Trade (RS)", ["sale", "trade"]
     ),
     _other(

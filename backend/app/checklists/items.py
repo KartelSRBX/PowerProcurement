@@ -1,6 +1,6 @@
 # ruff: noqa: E501
-"""Draft checklists for two regulations that touch EU-Serbia trade: the EU carbon border adjustment
-mechanism (CBAM) and Serbian electronic invoicing (SEF).
+"""Draft checklists for three regulations a buyer in Serbia meets: the EU carbon border adjustment mechanism
+(CBAM), Serbian electronic invoicing (SEF) and the Serbian law on trade practices with suppliers of food and household goods.
 
 Every line is DRAFT. Each one names the page it came from, whether that page is a primary source (the law, a
 government or EU page) or a secondary one (a law firm, a consultancy, a news site), a short passage copied from
@@ -12,7 +12,7 @@ against before relying on a date.
 Pages read on CHECKED_ON, unless a line gives its own later day. The EUR-Lex pages of the regulations gave only their metadata, not the articles, so
 CBAM statements rest on two law-firm and consultancy pages. The Serbian law and rulebook texts are PDF
 attachments that were not opened; their gazette numbers and titles come from efaktura.gov.rs. The exception is
-the amending law of August 2026: its adopted text was read on the National Assembly's site."""
+the amending law of August 2026: its adopted text was read on the National Assembly's site, as was the law on trade practices of 2026."""
 
 CHECKED_ON = "2026-11-05"
 READ_LAW_2026 = "2026-12-23"
@@ -25,6 +25,7 @@ LAW_2026 = "https://www.efaktura.gov.rs/tekst/11017/zakon-o-izmenama-i-dopunama-
 LAW_2026_TEXT = (
     "https://www.parlament.gov.rs/upload/archive/files/lat/pdf/zakoni/14_saziv/2592-26%20-%20Lat..pdf"
 )
+TRADE_LAW = "https://www.parlament.gov.rs/upload/archive/files/lat/pdf/zakoni/14_saziv/1223-26-lat..pdf"
 RULE_MAR = "https://www.efaktura.gov.rs/tekst/10123/pravilnik-o-izmenama-i-dopunama-pef-27032026.php"
 CUSTOMS_ADVISER = "https://www.biljanatrifunovicifa.com/2026/10/usvojeno-povezivanje-sef-a-sa-carinskim-deklaracijama-sta-se-menja-za-uvoznike-i-izvoznike/"
 RULE_AUG = "https://www.efaktura.gov.rs/tekst/10837/pravilnik-o-izmenama-i-dopunama-pef-01082026.php"
@@ -270,11 +271,68 @@ ITEMS = [
         "Input VAT declaration deadline extended from 10 to 12 days after the invoice date.",
         ask="Not confirmed: check the law and rulebook for the approval and rejection periods.",
     ),
+    # ---- law on trade practices ----
+    _i(
+        "trade-scope",
+        "rs_trade",
+        "Do you buy food, household chemicals, paper goods, cosmetics or diapers?",
+        "Also covered: agricultural products, plant protection and nutrition products, soil improvers. If you do, mark the suppliers of these goods as covered on the Suppliers page. Payments by public health, education, social care and correctional institutions are left out.",
+        TRADE_LAW,
+        "primary",
+        "i to: kućna hemija, papirna i kuhinjska galanterija, lična higijena i kozmetika i pelene;",
+        ask="The Government may still specify the list of products. The law speaks of trade in Serbia; whether a foreign supplier is covered was not found: ask a lawyer.",
+        checked_on=READ_LAW_2026,
+    ),
+    _i(
+        "trade-contract",
+        "rs_trade",
+        "A written contract with each of these suppliers by 31 March",
+        "Every year, from 2027. The size of the buyer does not matter. Later is allowed with a new supplier and before the first delivery of a new product; a supplier of agricultural products may accept the buyer's general terms instead. The fine for a company is 300,000 RSD, for the responsible person 50,000 RSD.",
+        TRADE_LAW,
+        "primary",
+        "Ugovor između kupca i snabdevača zaključuje se u pisanoj formi najkasnije do 31. marta tekuće godine",
+        "2027-03-31",
+        "inferred",
+        ask="The law says 31 March of the current year and applies this from 1 January 2027; the first deadline is worked out from that. Ask whether a contract signed earlier without an end date is enough.",
+        checked_on=READ_LAW_2026,
+    ),
+    _i(
+        "trade-overview",
+        "rs_trade",
+        "An overview of the money terms goes with the contract",
+        "Prices, benefits, fees, penalties and other amounts in one overview, renewed when a change touches them. Fees and penalties have to be clear and set in advance, as a percentage or an amount per unit.",
+        TRADE_LAW,
+        "primary",
+        "Ugovorne strane su dužne da izrade pregled finansijskih elemenata ugovora iz člana 3. ovog zakona.",
+        checked_on=READ_LAW_2026,
+    ),
+    _i(
+        "trade-payment",
+        "rs_trade",
+        "Payment within 30 days for perishable food, 60 days for other food",
+        "Counted from the end of the delivery period or from the invoice date, whichever is later. The limits bind a buyer with significant bargaining power, which is presumed from turnover in Serbia: above 2 million EUR when the supplier has up to 2 million, above 10 million when the supplier has up to 10 million, and so on. The contract check in Legal marks longer terms.",
+        TRADE_LAW,
+        "primary",
+        "ostale poljoprivredne i prehrambene proizvode u roku dužem od 60 dana",
+        ask="Compare your turnover with each supplier's. The general limit of 60 days between Serbian companies comes from another law and applies to everyone.",
+        checked_on=READ_LAW_2026,
+    ),
+    _i(
+        "trade-cancel",
+        "rs_trade",
+        "No cancelling of perishable food less than 30 days before delivery",
+        "This concerns cancelling the whole order, for a buyer with significant bargaining power.",
+        TRADE_LAW,
+        "primary",
+        "otkazivanje u celosti naručenih kvarljivih poljoprivrednih i prehrambenih proizvoda u roku kraćem od 30 dana",
+        checked_on=READ_LAW_2026,
+    ),
 ]
 
 AREAS = {
     "cbam": "EU carbon border adjustment mechanism (CBAM)",
     "rs_sef": "Serbian electronic invoicing (SEF)",
+    "rs_trade": "Serbian law on trade practices (food and household goods)",
 }
 STATES = ("todo", "done", "not_applicable")
 BASES = ("primary", "secondary", "inferred", "none")

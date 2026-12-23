@@ -23,7 +23,7 @@ from app.models import (
     SupplierBankChange,
 )
 from app.pipeline import delivery, invoices, second, urgency
-from app.suppliers import compliance, duplicates
+from app.suppliers import compliance, duplicates, written_contracts
 
 SHOWN = 8  # lines shown per section; the count is always the full one
 
@@ -177,6 +177,27 @@ def _contracts(session: Session, settings: Settings, today: date) -> dict:
     return _section("contracts", "Contracts running out", "/legal", rows)
 
 
+def _written_contracts(session: Session, today: date) -> dict:
+    rows = [
+        _line(
+            f"{r['name']}: no written contract, it was due by {r['deadline']}"
+            if r["state"] == "overdue"
+            else f"{r['name']}: no written contract, due by {r['deadline']} (in {r['days_left']} day(s))",
+            "/suppliers?list=contracts",
+            "bad" if r["state"] == "overdue" else "warn",
+        )
+        for r in written_contracts.to_remind(session, today)
+    ]
+    return _section(
+        "written_contracts",
+        "Suppliers without a written contract",
+        "/suppliers?list=contracts",
+        rows,
+        "Law on trade practices, article 3. With a new supplier the contract may come later. "
+        "A reminder, not legal advice.",
+    )
+
+
 def _second_person(session: Session) -> dict:
     names = {s.id: s.name for s in session.scalars(select(Supplier))}
     rows = [
@@ -271,6 +292,7 @@ def daily(session: Session, settings: Settings, today: date | None = None) -> di
         _offers(session, settings, today, ordered),
         _silent(session, settings, today, ordered),
         _contracts(session, settings, today),
+        _written_contracts(session, today),
         _second_person(session),
         _orders_waiting(session),
         _invoices(session, settings),

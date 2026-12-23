@@ -1083,6 +1083,13 @@ company's details, all from the supplier's offer; what the offer does not say is
 approval, and the request page keeps both files as they were sent. PowerImport reads the Excel file as an order, without AI. See
 [ADR 0034](docs/decisions/0034-order-documents.md).
 
+### Written contracts with suppliers of food and household goods
+
+From 2027 Serbian law asks for a written contract with these suppliers by 31 March. Mark a supplier as covered on its page and enter the day the
+contract was signed; **Suppliers → Written contracts** lists who is still without one, and Today reminds from 1 February. The contract
+check marks a payment term over 60 days, or over 30 for perishable food. A reminder, not legal advice. See
+[ADR 0035](docs/decisions/0035-trade-practices.md).
+
 ### Serbian interface
 
 The switch at the top changes the panel, the messages of the server and the number format. Data (names, letters, what the AI wrote)
@@ -1288,7 +1295,7 @@ uv run alembic upgrade head && uv run pytest        # integration tests need DAT
 cd ../frontend && npm ci && npm run lint && npm run build
 ```
 
-The backend suite has 543 tests (pipeline end to end, scoring, mail guard, settings, profiles and vault, analytics, the AI steps, file reading, order letters, the task integration, the legal module, sign-in and roles, second-person approval, reviewer hints, ABC/XYZ and the regulation checklists, with scripted models and pages, real sending against a local mail server, the quote and order documents, scans). A few need Postgres and are skipped without it.
+The backend suite has 558 tests (pipeline end to end, scoring, mail guard, settings, profiles and vault, analytics, the AI steps, file reading, order letters, the task integration, the legal module, sign-in and roles, second-person approval, reviewer hints, ABC/XYZ and the regulation checklists, with scripted models and pages, real sending against a local mail server, the quote and order documents, scans). A few need Postgres and are skipped without it.
 What a run looked like at PP1.3 (real output, Postgres 16; the AI steps are tested with a scripted model, not the live API):
 
 ![AI-assisted steps: 16 tests](docs/img/tests/ai-steps-tests.png)

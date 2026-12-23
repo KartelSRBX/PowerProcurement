@@ -31,7 +31,7 @@ from app.models import (
 )
 from app.pipeline.service import PipelineError, get_request, interrupted_letters, items_of
 from app.pricing.offer_cost import cost_for
-from app.suppliers import duplicates, profile
+from app.suppliers import duplicates, profile, written_contracts
 from app.suppliers.performance import performance
 from app.suppliers.shortlist import catalog_lines_for
 
@@ -462,6 +462,7 @@ def supplier_detail(session: Session, supplier_id: int, settings: Settings) -> d
     d["checks"] = profile.check_history(session, s.id)
     d["check_result"] = d["checks"][0]["result"] if d["checks"] else "unchecked"
     d["possible_duplicates"] = duplicates.for_supplier(session, s.id)
+    d["written_contract"] = written_contracts.view(s, today)
     return d
 
 

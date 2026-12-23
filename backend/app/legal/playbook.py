@@ -69,6 +69,11 @@ EMBARGO_SR = {
     "luhansk": r"lugansk",
     "cuba": r"kub[aeiu]\b",
 }
+# Food that spoils: the word of the law (kvarljivi) and the plain names of fresh food.
+PERISHABLE = (
+    r"kvarljiv\w*|perishable|fresh (?:food|meat|fish|fruit|vegetables|milk|produce)"
+    r"|svez\w* (?:mes\w*|voc\w*|povrc\w*|rib\w*|mlek\w*)|mlecn\w* proizvod\w*"
+)
 EMBARGO = ["russia", "belarus", "iran", "north korea", "syria", "crimea", "donetsk", "luhansk", "cuba"]
 DEFAULT_SETTINGS: dict[str, Any] = {
     "approved_laws": APPROVED_LAWS,
@@ -127,6 +132,13 @@ class Ctx:
             )
         ) or self.has("delivery")
 
+    def perishable(self) -> bool:
+        return bool(_search(PERISHABLE, self.folded))
+
+    def may_be_serbian(self) -> bool:
+        """The contract names Serbian law, or no law at all."""
+        return not self.law() or "serbia" in self.law().lower()
+
     def law(self) -> str:
         found = self.facts("law")
         return found[0][1]["value"] if found else ""
@@ -140,6 +152,12 @@ def _search(pattern: str, text: str, flags: int = re.I) -> re.Match | None:
 def _quote(c: Clause, m: re.Match) -> str:
     return sentence(c.text, m.start(), m.end())
 
+
+PERISHABLE_RISK = (
+    "The Serbian law on trade practices bans paying for perishable food later than 30 days after the delivery period ends or the "
+    "invoice is issued, whichever is later. The ban concerns a buyer whose turnover makes it the stronger side: "
+    "for a supplier with up to 2 million EUR a year that is a buyer above 2 million."
+)
 
 CHECKS: dict[str, Callable[[Ctx], list[Hit]]] = {}
 
@@ -174,6 +192,49 @@ def payment_short(x: Ctx) -> list[Hit]:
         for c, f in x.facts("payment_days")
         if f["value"] < x.params["min_days"]
     ]
+
+
+@check("payment_over_law")
+def payment_over_law(x: Ctx) -> list[Hit]:
+    """Our own term as a buyer against the two Serbian laws. Which of them applies is for a person to say."""
+    if not x.may_be_serbian():
+        return []
+    out, fresh = [], x.perishable()
+    for c, f in x.facts("payment_days"):
+        d = f["value"]
+        if d > x.params["max_days"]:
+            out.append(Hit(c, f["quote"], "red", f"{d} days"))
+        elif fresh and d > x.params["perishable_days"]:
+            out.append(Hit(c, f["quote"], extra=f"{d} days for perishable food", risk=PERISHABLE_RISK))
+    return out
+
+
+@check("perishable_cancel")
+def perishable_cancel(x: Ctx) -> list[Hit]:
+    if not (x.may_be_serbian() and x.perishable()):
+        return []
+    out = []
+    order = r"(?:order|porudzbin\w*|narudzbin\w*|narudzbenic\w*)"
+    cancel = r"(?:cancel\w*|otkaz\w*|stornira\w*)"
+    for c, m in x.find(rf"{cancel}[^.]{{0,60}}{order}|{order}[^.]{{0,60}}{cancel}"):
+        said = fold(_quote(c, m))
+        if not _search(r"buyer|purchaser|customer|kup(?:ac|c\w+)|narucil\w+", said):
+            continue
+        days = [
+            int(n)
+            for n in re.findall(
+                r"(?<![\d.,])(\d{1,3})(?: \([^)]*\))? (?:calendar |working |business |kalendarsk\w* |radn\w* )?(?:days?|dan\w*)",
+                said,
+            )
+        ]
+        short = [n for n in days if n < x.params["min_notice_days"]]
+        if short:
+            out.append(Hit(c, _quote(c, m), extra=f"{min(short)} days before delivery"))
+        elif not days and _search(
+            r"at any time|without notice|u svak\w+ (?:trenutk|dob)\w*|bez (?:otkazn\w+ )?rok\w*", said
+        ):
+            out.append(Hit(c, _quote(c, m), extra="at any time"))
+    return out
 
 
 @check("advance_payment")
@@ -743,9 +804,31 @@ RULES: list[RuleDef] = [
         "buy",
         "yellow",
         "A short term leaves little time to receive, check and pay, and a late payment may trigger interest or penalties.",
-        "Ask for 30 to 60 days counted from receipt of the goods and a correct invoice.",
+        "Ask for 30 to 60 days counted from receipt of the goods and a correct invoice. For perishable food do not ask for more than 30: Serbian law forbids a stronger buyer to pay later.",
         {"min_days": 30},
         (_c("eu-2011-7", "3"),),
+    ),
+    RuleDef(
+        "payment_over_law",
+        "Payment term is longer than Serbian law allows",
+        "payment",
+        "buy",
+        "yellow",
+        "Between two Serbian companies a contract cannot set more than 60 days; if it does, the debt is still due within 60. Up to 90 days are allowed in instalments, and longer with a bank guarantee or bills backed by a bank. For food the law on trade practices has its own limits: 60 days, and 30 for perishable products.",
+        "Set 60 days at most, 30 for perishable food, counted from receipt of the invoice, or agree instalments or a bank guarantee. With a foreign supplier ask a lawyer which law applies.",
+        {"max_days": 60, "perishable_days": 30},
+        (_c("rs-payment-terms", "3"), _c("rs-trade-practices", "6")),
+    ),
+    RuleDef(
+        "perishable_cancel",
+        "Late cancellation of perishable food",
+        "termination",
+        "buy",
+        "yellow",
+        "The Serbian law on trade practices bans a stronger buyer from cancelling a whole order of perishable food less than 30 days before the agreed delivery.",
+        "Set at least 30 days before delivery for cancelling an order of perishable food.",
+        {"min_notice_days": 30},
+        (_c("rs-trade-practices", "6"),),
     ),
     RuleDef(
         "advance_payment",

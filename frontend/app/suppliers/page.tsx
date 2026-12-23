@@ -6,6 +6,7 @@ import { api, eur } from "../lib/api";
 import { usePerson } from "../lib/person";
 import { BankPanel } from "./Bank";
 import { CompliancePanel, RecheckList } from "./Compliance";
+import { WrittenContractList, WrittenContractPanel } from "./WrittenContract";
 import { DuplicateWarning, DuplicatesList } from "./Duplicates";
 import { CHECK_LABEL, CHECK_TAG, ChecksPanel, PerformancePanel, ProfilePanel, STATUSES, TIERS } from "./Profile";
 
@@ -32,6 +33,8 @@ export default function Suppliers() {
   const [adding, setAdding] = useState(false);
   const [dups, setDups] = useState(false);
   const [rech, setRech] = useState(false);
+  const [wcs, setWcs] = useState(false);
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("list") === "contracts") setWcs(true); }, []);
   const [form, setForm] = useState<any>(blank);
   const [line, setLine] = useState<any>(blankLine);
   const [err, setErr] = useState("");
@@ -45,7 +48,7 @@ export default function Suppliers() {
       .then(([r, f]) => { setRows(r); setFacets(f); }).catch((e) => setErr(e.message));
   }, [q, country, category, brand, tier, check, status, sort, dir]);
   useEffect(() => { const t = setTimeout(load, 150); return () => clearTimeout(t); }, [load]);
-  const open = useCallback((id: number) => { setCsv(""); setPrev(null); setSel(id); setAdding(false); setDups(false); setRech(false); api(`/suppliers/${id}`).then(setD).catch((e) => setErr(e.message)); }, []);
+  const open = useCallback((id: number) => { setCsv(""); setPrev(null); setSel(id); setAdding(false); setDups(false); setRech(false); setWcs(false); api(`/suppliers/${id}`).then(setD).catch((e) => setErr(e.message)); }, []);
 
   async function run(fn: () => Promise<unknown>, reopen?: number) {
     setErr("");
@@ -70,9 +73,10 @@ export default function Suppliers() {
           <div className="pane-h">
             <div className="row" style={{ margin: 0 }}>
               <input placeholder={tr("Search name, email, brand, product type")} value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
-              <button onClick={() => { setRech(true); setDups(false); setAdding(false); setSel(null); setD(null); }}>{tr("Re-checks")}</button>
-              <button onClick={() => { setDups(true); setRech(false); setAdding(false); setSel(null); setD(null); }}>{tr("Duplicates")}</button>
-              <button className="primary" onClick={() => { setAdding(true); setDups(false); setRech(false); setSel(null); setD(null); }}>{tr("+ Supplier")}</button>
+              <button onClick={() => { setRech(true); setWcs(false); setDups(false); setAdding(false); setSel(null); setD(null); }}>{tr("Re-checks")}</button>
+              <button onClick={() => { setWcs(true); setRech(false); setDups(false); setAdding(false); setSel(null); setD(null); }}>{tr("Written contracts")}</button>
+              <button onClick={() => { setDups(true); setRech(false); setWcs(false); setAdding(false); setSel(null); setD(null); }}>{tr("Duplicates")}</button>
+              <button className="primary" onClick={() => { setAdding(true); setDups(false); setRech(false); setWcs(false); setSel(null); setD(null); }}>{tr("+ Supplier")}</button>
             </div>
             <div className="row" style={{ margin: ".4rem 0 0" }}>
               <select value={country} onChange={(e) => { setCountry(e.target.value); setCategory(""); setBrand(""); }}><option value="">{tr("all countries")}</option>{facets.countries.map((c: any) => <option key={c.value} value={c.value}>{c.value} ({c.count})</option>)}</select>
@@ -121,7 +125,8 @@ export default function Suppliers() {
             </>)}
           {!adding && !d && dups && <DuplicatesList person={person} onOpen={open} />}
           {!adding && !d && rech && <RecheckList onOpen={open} />}
-          {!adding && !d && !dups && !rech && <div className="muted">{tr("Pick a supplier on the left or add a new one. Every change is logged under your name.")}</div>}
+          {!adding && !d && wcs && <WrittenContractList onOpen={open} />}
+          {!adding && !d && !dups && !rech && !wcs && <div className="muted">{tr("Pick a supplier on the left or add a new one. Every change is logged under your name.")}</div>}
           {!adding && d && d.id === sel && (<>
               <h2>{d.name} <span className="tag">{d.country}</span> {d.sanctioned && <span className="tag bad">{tr("sanctioned: excluded from mailings")}</span>}</h2>
               <div className="muted">{trn("{0} · categories: {1} · languages: {2}", d.email, d.categories.map((x: string) => tb(x)).join(", "), d.languages.map((x: string) => tb(x)).join(", "))}</div>
@@ -144,6 +149,7 @@ export default function Suppliers() {
               <PerformancePanel p={d.performance} />
               <ProfilePanel d={d} person={person} run={run} reopen={d.id} />
               <ChecksPanel d={d} person={person} run={run} reopen={d.id} />
+              <WrittenContractPanel d={d} person={person} run={run} />
               <CompliancePanel supplierId={d.id} person={person} />
               <BankPanel supplierId={d.id} person={person} />
               <h2 style={{ marginTop: "1rem" }}>{trn("Price list ({0})", d.catalog.length)}</h2>

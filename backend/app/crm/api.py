@@ -11,7 +11,7 @@ from app.crm import service as svc
 from app.db import get_session
 from app.pipeline.api import demo_only, guarded
 from app.suppliers import articles as articles_notes
-from app.suppliers import bank, compliance, duplicates, profile
+from app.suppliers import bank, compliance, duplicates, profile, written_contracts
 
 router = APIRouter(tags=["crm"])
 
@@ -186,6 +186,23 @@ class BeneficiaryIn(BaseModel):
 @router.get("/suppliers/rechecks")
 def supplier_rechecks(session: Session = Depends(get_session), settings: Settings = Depends(get_settings)):
     return compliance.rechecks(session, settings)
+
+
+class WrittenContractIn(BaseModel):
+    covered: bool | None = None
+    signed_on: date | None = None
+    ends_on: date | None = None
+    changed_by: str
+
+
+@router.get("/suppliers/written-contracts")
+def supplier_written_contracts(session: Session = Depends(get_session)):
+    return written_contracts.listing(session)
+
+
+@router.put("/suppliers/{supplier_id}/written-contract")
+def set_written_contract(supplier_id: int, body: WrittenContractIn, session: Session = Depends(get_session)):
+    return guarded(written_contracts.record, session, supplier_id, **body.model_dump())
 
 
 @router.get("/suppliers/{supplier_id}/compliance")
