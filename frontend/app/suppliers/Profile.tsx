@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { tb, tr, trn } from "../lib/i18n";
+import { tb, tr, trn, day } from "../lib/i18n";
 import { api, dec, fmtDate } from "../lib/api";
 
 export const TIERS = ["vendor", "distributor", "sub_distributor", "reseller"];
@@ -126,8 +126,8 @@ export function PerformancePanel({ p }: { p: any }) {
         {p.avg_days_late_when_late != null && <>{trn("When late, {0} days.", p.avg_days_late_when_late)}{" "}</>}
         {p.date_moves.later > 0 && <>{trn("The promised date was moved later {0} time(s) on {1} order(s).", p.date_moves.later, p.date_moves.orders)}{" "}</>}{trn("In full: {0}.", tb(p.in_full.note))}</div>
       {p.recent.length > 0 && <table><thead><tr><th>{tr("Order")}</th><th>{tr("Ordered")}</th><th>{tr("Quoted")}</th><th>{tr("Real")}</th><th>{tr("First date")}</th><th>{tr("Date in force")}</th><th>{tr("Delivered")}</th><th>{tr("vs date")}</th><th>{tr("vs first")}</th></tr></thead><tbody>
-        {p.recent.map((r: any) => <tr key={r.order_id}><td>{trn("PO #{0}", r.order_id)}</td><td>{r.ordered_on}</td><td className="num">{r.quoted_days ?? "-"}</td><td className="num">{r.actual_days}</td>
-          <td>{r.first_date ?? "-"}</td><td>{r.promised_date ?? "-"}</td><td>{r.delivered_date}</td>
+        {p.recent.map((r: any) => <tr key={r.order_id}><td>{trn("PO #{0}", r.order_id)}</td><td>{day(r.ordered_on)}</td><td className="num">{r.quoted_days ?? "-"}</td><td className="num">{r.actual_days}</td>
+          <td>{day(r.first_date) || "-"}</td><td>{day(r.promised_date) || "-"}</td><td>{day(r.delivered_date)}</td>
           <td className={`num ${r.days_vs_promise > 0 ? "err" : ""}`}>{sign(r.days_vs_promise)}</td><td className={`num ${r.days_vs_first > 0 ? "err" : ""}`}>{sign(r.days_vs_first)}</td></tr>)}</tbody></table>}
     </section>
   );

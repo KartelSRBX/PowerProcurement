@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { dateLocale, tb, tr, trn } from "../../lib/i18n";
-import { api, eur, dec } from "../../lib/api";
+import { dateLocale, tb, tr, trn, day } from "../../lib/i18n";
+import { api, eur, dec, num } from "../../lib/api";
 import { MailTo, useDemo } from "../../lib/mail";
 import { usePerson } from "../../lib/person";
 import { AiOff, aiTag, useAi } from "../../lib/ai";
@@ -100,8 +100,8 @@ export default function RequestPage() {
           <input type="range" min={0} max={100} value={(w as any)[k]} onChange={(e) => setW({ ...w, [k]: Number(e.target.value) })} /></label>)}
           <button onClick={() => act(async () => setRanked(await post(`/requests/${id}/score`, w) as any[]))} disabled={d.offers.length === 0}>{tr("Score")}</button></div>
         {ranked.length > 0 && <table><thead><tr><th>{tr("Supplier")}</th><th>{tr("Total")}</th><th>{tr("price")}</th><th>{tr("lead")}</th><th>{tr("reliab.")}</th><th>{tr("terms")}</th><th>{tr("risk")}</th>{ranked.some((r) => r.scores?.delivery_history != null) && <th>{tr("delivery")}</th>}<th>{tr("Cost EUR")}</th><th>{tr("Days")}</th><th></th></tr></thead><tbody>
-          {ranked.map((r) => <tr key={r.offer_id}><td>{r.supplier} ({r.country}){r.flags.length > 0 && <div className="muted">{r.flags.map((x: string) => tb(x)).join("; ")}</div>}{r.signals?.length > 0 && <div data-testid="signals">{r.signals.map((t: string, i: number) => <div key={i} className="tag warn" style={{ display: "block", margin: "2px 0", whiteSpace: "normal" }}>{t}</div>)}</div>}{r.term_flags?.length > 0 && <div className="muted">{r.term_flags.map((x: string) => tb(x)).join("; ")}</div>}{(r.incoterm || r.payment_days != null || r.valid_until) && <div className="muted">{[r.incoterm && `${r.incoterm}${r.incoterm_place ? " " + r.incoterm_place : ""}`, r.payment_days != null && tr("pay in {0} d", r.payment_days), r.valid_until && tr("valid until {0}", r.valid_until)].filter(Boolean).join(" · ")}</div>}</td>
-            {r.excluded ? <td colSpan={ranked.some((x) => x.scores?.delivery_history != null) ? 6 : 5} className="err">{trn("Excluded: {0}", tb(r.excluded))}</td> : <><td><b>{r.total}</b></td>{["price", "lead_time", "reliability", "terms", "external_risk"].map((c) => <td key={c}>{r.scores[c]}</td>)}{ranked.some((x) => x.scores?.delivery_history != null) && <td>{r.scores.delivery_history ?? "–"}</td>}</>}
+          {ranked.map((r) => <tr key={r.offer_id}><td>{r.supplier} ({r.country}){r.flags.length > 0 && <div className="muted">{r.flags.map((x: string) => tb(x)).join("; ")}</div>}{r.signals?.length > 0 && <div data-testid="signals">{r.signals.map((t: string, i: number) => <div key={i} className="tag warn" style={{ display: "block", margin: "2px 0", whiteSpace: "normal" }}>{t}</div>)}</div>}{r.term_flags?.length > 0 && <div className="muted">{r.term_flags.map((x: string) => tb(x)).join("; ")}</div>}{(r.incoterm || r.payment_days != null || r.valid_until) && <div className="muted">{[r.incoterm && `${r.incoterm}${r.incoterm_place ? " " + r.incoterm_place : ""}`, r.payment_days != null && tr("pay in {0} d", r.payment_days), r.valid_until && tr("valid until {0}", day(r.valid_until))].filter(Boolean).join(" · ")}</div>}</td>
+            {r.excluded ? <td colSpan={ranked.some((x) => x.scores?.delivery_history != null) ? 6 : 5} className="err">{trn("Excluded: {0}", tb(r.excluded))}</td> : <><td><b>{num(r.total)}</b></td>{["price", "lead_time", "reliability", "terms", "external_risk"].map((c) => <td key={c}>{num(r.scores[c])}</td>)}{ranked.some((x) => x.scores?.delivery_history != null) && <td>{r.scores.delivery_history == null ? "–" : num(r.scores.delivery_history)}</td>}</>}
             <td>{eur(r.landed_cost_eur)}<div><span className={`tag ${r.cost_source === "calculation" ? "ok" : "warn"}`} title={tb(r.cost_note) || tr("saved in the Calculator")}>{tb(r.cost_source)}</span> <Link href={`/calculator?request=${id}&offer=${r.offer_id}`}>{tr("calculate")}</Link></div></td><td>{r.lead_time_days}</td>
             <td>{!r.excluded && <button disabled={!who} onClick={() => act(() => post(`/requests/${id}/quotes`, { offer_id: r.offer_id, markup: markup / 100, currency: cur, created_by: who }))}>{tr("Quote this")}</button>}</td></tr>)}</tbody></table>}
         <div className="row"><label>{tr("Markup %")}{" "}<input type="number" style={{ width: "5rem" }} value={markup} onChange={(e) => setMarkup(Number(e.target.value))} /></label>
@@ -127,13 +127,13 @@ export default function RequestPage() {
           {["accepted", "rejected", "silence"].map((k) => <button key={k} disabled={!who} onClick={() => act(() => post(`/quotes/${sentQuote.id}/outcome`, { kind: k, confirmed_by: who }))}>{tb(k)}</button>)}
           <button disabled={!who} onClick={() => { const p = Number(prompt(tr("Price named by the customer ({0})", sentQuote.currency))); if (p) act(() => post(`/quotes/${sentQuote.id}/outcome`, { kind: "counter", price: p, confirmed_by: who })); }}>{tr("counter-offer")}</button></div>}
         {sentQuote && <CustomerReply {...ctx} quote={sentQuote} />}
-        {d.outcomes.map((o: any) => <div key={o.id} className="muted">{trn("Outcome: {0}{1} (confirmed by {2})", tb(o.kind), o.price ? ` ${tr("at {0} {1}", o.price, o.currency)}` : "", o.confirmed_by)}</div>)}
+        {d.outcomes.map((o: any) => <div key={o.id} className="muted">{trn("Outcome: {0}{1} (confirmed by {2})", tb(o.kind), o.price ? ` ${tr("at {0} {1}", eur(o.price), o.currency)}` : "", o.confirmed_by)}</div>)}
       </section>
 
       <section><h2>{tr("Step 8 · Purchase order and invoice request")}</h2>
         <p className="muted">{tr("Only possible after the customer accepted. The budget check must pass.")}</p>
         {expired && <label className="warn-note" style={{ display: "block" }}><input type="checkbox" checked={stillHolds} onChange={(e) => setStillHolds(e.target.checked)} />{" "}
-          {trn("The supplier's offer expired on {0}. I asked, and the price still holds.", expired)}</label>}
+          {trn("The supplier's offer expired on {0}. I asked, and the price still holds.", day(expired))}</label>}
         <button className="primary" disabled={!who || !lastQuote || inForce || (!!expired && !stillHolds)} onClick={() => act(() => post(`/requests/${id}/orders`, { approved_by: who, accept_expired: !!expired && stillHolds }))}>{tr("Approve purchase order")}</button>
         {sentQuote && !inForce && <>{" "}{sentQuote.order_pdf ? <a href={`/api/requests/${id}/order-preview`} target="_blank" rel="noreferrer">{tr("Preview the order PDF")}</a>
           : <span className="muted">{tr("The order goes out without a PDF:")}{" "}<Link href="/settings">{tr("enter your company's details")}</Link></span>}</>}
@@ -156,7 +156,7 @@ export default function RequestPage() {
 
       <section><h2>{tr("Price journal")}</h2>
         <table><thead><tr><th>{tr("When")}</th><th>{tr("What")}</th><th>{tr("Amount")}</th><th>{tr("By")}</th></tr></thead><tbody>
-          {d.events.map((e: any) => <tr key={e.id}><td>{new Date(e.created_at).toLocaleString(dateLocale())}</td><td>{tb(e.kind)}</td><td>{eur(e.amount)} {e.currency}</td><td>{e.actor}{e.actor_id ? ` (${e.actor_id})` : ""}</td></tr>)}</tbody></table>
+          {d.events.map((e: any) => <tr key={e.id}><td>{new Date(e.created_at).toLocaleString(dateLocale())}</td><td>{tb(e.kind.replaceAll("_", " "))}</td><td>{eur(e.amount)} {e.currency}</td><td>{e.actor === "human" && e.actor_id ? e.actor_id : <>{tb(e.actor)}{e.actor_id ? ` (${e.actor_id})` : ""}</>}</td></tr>)}</tbody></table>
       </section>
     </>
   );

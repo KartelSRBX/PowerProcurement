@@ -2,6 +2,7 @@
 An AI drafting step can later replace these through the same function signatures."""
 
 from dataclasses import dataclass
+from datetime import date
 
 from app.company import DEMO_SIGN
 
@@ -17,6 +18,14 @@ def fmt_qty(q: float | None) -> str:
     if q is None:
         return "?"
     return str(int(q)) if float(q).is_integer() else str(q)
+
+
+def _day_sr(text: str) -> str:
+    """ "2027-01-27" as a Serbian reader writes it; a date in other words stays as it came."""
+    try:
+        return date.fromisoformat(text).strftime("%d.%m.%Y.")
+    except ValueError:
+        return f"{text}."
 
 
 def pick_language(languages: list[str]) -> str:
@@ -43,7 +52,7 @@ def rfq_letter(
 ) -> tuple[str, str]:
     if lang == "sr":
         subject = f"Upit za ponudu [{ref}]"
-        deadline = f"Željeni rok isporuke: {needed_by}.\n" if needed_by else ""
+        deadline = f"Željeni rok isporuke: {_day_sr(needed_by)}\n" if needed_by else ""
         body = (
             f"Poštovani ({supplier_name}),\n\n"
             "molimo vas za ponudu za sledeće stavke:\n"

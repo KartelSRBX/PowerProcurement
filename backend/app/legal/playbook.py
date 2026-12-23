@@ -12,8 +12,9 @@ from functools import cached_property
 from typing import Any
 
 from app.legal import incoterms
-from app.legal.analysis import Clause, sentence
-from app.legal.serbian import CAP, EN_CITY, W, fold
+from app.legal.analysis import _DAYS as DAYS_EN
+from app.legal.analysis import Clause, number, sentence
+from app.legal.serbian import CAP, DAYS, EN_CITY, W, fold, in_days
 
 SEVERITIES = ("red", "yellow", "info")
 ROLES = ("buy", "sell", "both")
@@ -69,11 +70,18 @@ EMBARGO_SR = {
     "luhansk": r"lugansk",
     "cuba": r"kub[aeiu]\b",
 }
-# Food that spoils: the word of the law (kvarljivi) and the plain names of fresh food.
+# Food that spoils within weeks: the word of the law (kvarljivi) and the plain names of fresh food. Up to three words may stand between "fresh" and the food ("sveže pileće meso").
 PERISHABLE = (
-    r"kvarljiv\w*|perishable|fresh (?:food|meat|fish|fruit|vegetables|milk|produce)"
-    r"|svez\w* (?:mes\w*|voc\w*|povrc\w*|rib\w*|mlek\w*)|mlecn\w* proizvod\w*"
+    r"kvarljiv\w*|perishable|dairy products|yogh?urts?\b"
+    r"|\bfresh (?:[^\W\d_]+,? ){0,3}(?:food|meat|fish|poultry|chicken|fruit|vegetables|milk|eggs|bread|produce)\b"
+    r"|\b(?:svez|rashlađen|ohlađen)\w* (?:[^\W\d_]+,? ){0,3}"
+    r"(?:mes(?:o|a|u|om)|voc(?:e|a|u|em)|povrc(?:e|a|u|em)|rib(?:a|e|u|om)|pilet\w+|zivin\w+|testenin\w+|salat\w+|sir(?:a|u|om|evi|eve|eva)?|hran\w+)\b"
+    r"|mlecn\w* proizvod\w*|jogurt\w*|\bpavlak\w*|\bkajmak\w*|\bjaj(?:a|ima)\b|\bhleb(?:a|om)?\b|\bpeciv(?:o|a|u|om)\b"
+    r"|(?<!trajno )(?<!uht )(?<!kondenzovano )\bmlek(?:o|a|u|om)\b(?! (?:u prahu|za )| \(?uht)"
 )
+SECURED = r"\b(?:bank(?:ers?)?(?:'s)? guarantee|bankarsk\w+ garancij\w+|garancij\w+ banke|avaliran\w+ menic\w+|menic\w+ avaliran\w+)"
+UNSECURED = r"\b(?:bez|without)\b[^.,;]{0,20}$"
+INSTALMENTS = r"\b(?:in\w* (?:\w+ ){0,3}instal?lments|u (?:\w+ ){0,3}rat(?:a|e|ama)|na rate|obrocno|u (?:\w+ ){0,3}obrok(?:a|e|u))\b"
 EMBARGO = ["russia", "belarus", "iran", "north korea", "syria", "crimea", "donetsk", "luhansk", "cuba"]
 DEFAULT_SETTINGS: dict[str, Any] = {
     "approved_laws": APPROVED_LAWS,
@@ -159,6 +167,12 @@ PERISHABLE_RISK = (
     "for a supplier with up to 2 million EUR a year that is a buyer above 2 million."
 )
 
+SECURED_RISK = (
+    "The law on payment terms allows more than 60 days when the debt is secured by a bank guarantee or bills backed by a bank, "
+    "and up to 90 days in instalments. Check that the security is really agreed. For food the law on trade practices has its own "
+    "limits, 60 days and 30 for perishable products, and names no such exception that we know of."
+)
+
 CHECKS: dict[str, Callable[[Ctx], list[Hit]]] = {}
 
 
@@ -203,9 +217,58 @@ def payment_over_law(x: Ctx) -> list[Hit]:
     for c, f in x.facts("payment_days"):
         d = f["value"]
         if d > x.params["max_days"]:
-            out.append(Hit(c, f["quote"], "red", f"{d} days"))
+            said = fold(f["quote"])
+            bank = _search(SECURED, said)
+            if bank and not re.search(UNSECURED, said[: bank.start()]):
+                out.append(Hit(c, f["quote"], "yellow", f"{d} days with a bank guarantee", risk=SECURED_RISK))
+            elif d <= x.params["instalment_days"] and _search(INSTALMENTS, said):
+                out.append(Hit(c, f["quote"], "yellow", f"{d} days in instalments", risk=SECURED_RISK))
+            else:
+                out.append(Hit(c, f["quote"], "red", f"{d} days"))
         elif fresh and d > x.params["perishable_days"]:
             out.append(Hit(c, f["quote"], extra=f"{d} days for perishable food", risk=PERISHABLE_RISK))
+    return out
+
+
+_BUYER = r"(?:the )?(?:buyer|purchaser|customer)|kupac|narucilac"
+_SELLER = r"(?:the )?(?:seller|supplier|vendor)|prodavac|dobavljac|isporucilac"
+_ACTOR = rf"(?<!to )(?<!from )(?<!with )(?<!the )\b(?:(?P<buyer>{_BUYER})|(?P<seller>{_SELLER}))\b"
+_DONE_BY = r"od strane (?:(?P<buyer>kupca|narucioca)|(?P<seller>prodavca|dobavljaca|isporucioca))\b"
+
+
+def _buyer_acts(said: str, start: int, end: int) -> bool:
+    """Whether the buyer does what said[start:end] tells. The party named in the same part of the sentence counts first
+    ("Ako kupac ne plati u roku, prodavac može otkazati"), then the nearest one before it."""
+
+    def who(part: str, last: bool) -> str | None:
+        found = list(re.finditer(W(_ACTOR), part)) or list(re.finditer(W(_DONE_BY), part))
+        return found[-1 if last else 0].lastgroup if found else None
+
+    left = max(said.rfind(ch, 0, start) for ch in ",;:") + 1
+    stops = [i for i in (said.find(ch, end) for ch in ",;") if i >= 0]
+    right = min(stops, default=len(said))
+    actor = who(said[left:start], True) or who(said[start:right], False) or who(said[:left], True)
+    if actor:
+        return actor == "buyer"
+    return bool(_search(r"buyer|purchaser|customer|kup(?:ac|c\w+)|narucio\w+", said)) and not _search(
+        r"seller|supplier|prodav\w+|dobavljac\w*|isporucio\w+", said
+    )
+
+
+def _notice(said: str) -> list[tuple[float, str]]:
+    """Periods of notice before something, in days, and how to name them: "sedam dana pre isporuke", "48 sati ranije"."""
+    before = r"(?:pre\b|prior|before|ranije|unapred|in advance|notice)"
+    found = [(m, in_days(m)) for m in re.finditer(W(DAYS), said)]
+    found += [
+        (m, n / (1 if m["u"].startswith("d") else 24))
+        for m in re.finditer(DAYS_EN, said)
+        if (n := number(m["n"])) is not None
+    ]
+    out = []
+    for m, days in found:
+        after = re.match(rf"(?:['’]? \w+){{0,2}}['’]? {before}", said[m.end() :])
+        if after or re.search(W(r"otkazn\w+ rok\w*(?: je)?(?: od)? $"), said[: m.start()]):
+            out.append((days, f"{round(days)} days" if days >= 3 else f"{round(days * 24)} hours"))
     return out
 
 
@@ -213,27 +276,26 @@ def payment_over_law(x: Ctx) -> list[Hit]:
 def perishable_cancel(x: Ctx) -> list[Hit]:
     if not (x.may_be_serbian() and x.perishable()):
         return []
-    out = []
+    out: list[Hit] = []
     order = r"(?:order|porudzbin\w*|narudzbin\w*|narudzbenic\w*)"
     cancel = r"(?:cancel\w*|otkaz\w*|stornira\w*)"
-    for c, m in x.find(rf"{cancel}[^.]{{0,60}}{order}|{order}[^.]{{0,60}}{cancel}"):
-        said = fold(_quote(c, m))
-        if not _search(r"buyer|purchaser|customer|kup(?:ac|c\w+)|narucil\w+", said):
+    for c, m in x.find(rf"{cancel}[^.]{{0,60}}?{order}|{order}[^.]{{0,60}}?{cancel}"):
+        quote = _quote(c, m)
+        said = fold(quote)
+        at = said.find(m.group(0))
+        verb = _search(cancel, said[max(at, 0) :])
+        if verb is None or any(h.clause is c and h.quote == quote for h in out):
             continue
-        days = [
-            int(n)
-            for n in re.findall(
-                r"(?<![\d.,])(\d{1,3})(?: \([^)]*\))? (?:calendar |working |business |kalendarsk\w* |radn\w* )?(?:days?|dan\w*)",
-                said,
-            )
-        ]
-        short = [n for n in days if n < x.params["min_notice_days"]]
+        if not _buyer_acts(said, max(at, 0) + verb.start(), max(at, 0) + verb.end()):
+            continue
+        notice = _notice(said)
+        short = min((n for n in notice if n[0] < x.params["min_notice_days"]), default=None)
         if short:
-            out.append(Hit(c, _quote(c, m), extra=f"{min(short)} days before delivery"))
-        elif not days and _search(
+            out.append(Hit(c, quote, extra=f"{short[1]} before delivery"))
+        elif not notice and _search(
             r"at any time|without notice|u svak\w+ (?:trenutk|dob)\w*|bez (?:otkazn\w+ )?rok\w*", said
         ):
-            out.append(Hit(c, _quote(c, m), extra="at any time"))
+            out.append(Hit(c, quote, extra="at any time"))
     return out
 
 
@@ -816,7 +878,7 @@ RULES: list[RuleDef] = [
         "yellow",
         "Between two Serbian companies a contract cannot set more than 60 days; if it does, the debt is still due within 60. Up to 90 days are allowed in instalments, and longer with a bank guarantee or bills backed by a bank. For food the law on trade practices has its own limits: 60 days, and 30 for perishable products.",
         "Set 60 days at most, 30 for perishable food, counted from receipt of the invoice, or agree instalments or a bank guarantee. With a foreign supplier ask a lawyer which law applies.",
-        {"max_days": 60, "perishable_days": 30},
+        {"max_days": 60, "perishable_days": 30, "instalment_days": 90},
         (_c("rs-payment-terms", "3"), _c("rs-trade-practices", "6")),
     ),
     RuleDef(

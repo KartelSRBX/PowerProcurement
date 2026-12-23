@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { tb, tr, trn } from "../lib/i18n";
-import { api, eur } from "../lib/api";
+import { tb, tr, trn, day } from "../lib/i18n";
+import { api, eur, price } from "../lib/api";
 import { usePerson } from "../lib/person";
 import { BankPanel } from "./Bank";
 import { CompliancePanel, RecheckList } from "./Compliance";
@@ -80,7 +80,7 @@ export default function Suppliers() {
             </div>
             <div className="row" style={{ margin: ".4rem 0 0" }}>
               <select value={country} onChange={(e) => { setCountry(e.target.value); setCategory(""); setBrand(""); }}><option value="">{tr("all countries")}</option>{facets.countries.map((c: any) => <option key={c.value} value={c.value}>{c.value} ({c.count})</option>)}</select>
-              <select value={category} onChange={(e) => { setCategory(e.target.value); setBrand(""); }}><option value="">{tr("all categories")}</option>{facets.categories.map((c: any) => <option key={c.value} value={c.value}>{c.value} ({c.count})</option>)}</select>
+              <select value={category} onChange={(e) => { setCategory(e.target.value); setBrand(""); }}><option value="">{tr("all categories")}</option>{facets.categories.map((c: any) => <option key={c.value} value={c.value}>{tb(c.value)} ({c.count})</option>)}</select>
               <select value={brand} onChange={(e) => setBrand(e.target.value)}><option value="">{tr("all brands")}</option>{facets.brands.map((c: any) => <option key={c.value} value={c.value}>{c.value} ({c.count})</option>)}</select>
               <select value={tier} onChange={(e) => setTier(e.target.value)}><option value="">{tr("any role")}</option>{TIERS.map((t) => <option key={t} value={t}>{nameOf(t)}</option>)}</select>
               <select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{tr("any status")}</option>{STATUSES.map((t) => <option key={t} value={t}>{nameOf(t)}</option>)}</select>
@@ -140,7 +140,7 @@ export default function Suppliers() {
                 <span className={`tag ${d.vat_verified ? "ok" : "warn"}`}>{d.vat_verified ? tr("VAT ID verified") : tr("VAT ID not verified")}</span>
                 {d.framework_contract && <span className="tag ok">{tr("framework contract")}</span>}
               </div>
-              {d.flags.map((f: any, i: number) => <div key={i} className="muted">⚑ {f.label} ({f.criterion}, −{f.penalty})</div>)}
+              {d.flags.map((f: any, i: number) => <div key={i} className="muted">⚑ {tb(f.label)} ({tb(f.criterion.replaceAll("_", " "))}, −{f.penalty})</div>)}
               <div className="row">
                 <button disabled={!person.trim()} onClick={() => patch({ deals_count: d.deals_count + 1 })}>{tr("+1 deal")}</button>
                 <button disabled={!person.trim()} onClick={() => patch({ vat_verified: !d.vat_verified })}>{d.vat_verified ? tr("remove VAT mark") : tr("mark VAT ID verified")}</button>
@@ -156,8 +156,8 @@ export default function Suppliers() {
               <table>
                 <thead><tr><th>{tr("Article / key")}</th><th>{tr("Price")}</th><th>{tr("≈ EUR")}</th><th>MOQ</th><th>{tr("Lead time, days")}</th><th>{tr("Until")}</th></tr></thead>
                 <tbody>{d.catalog.map((c: any) => (
-                  <tr key={c.id}><td>{c.description}<div className="muted">{c.keyword} · {c.source}</div></td><td className="num">{c.unit_price} {c.currency}</td><td className="num">{eur(c.price_eur)}</td><td className="num">{c.moq}</td><td className="num">{c.lead_time_days}</td>
-                    <td>{c.valid_until} {c.expired && <span className="tag bad">{tr("expired")}</span>}</td></tr>))}</tbody>
+                  <tr key={c.id}><td>{c.description}<div className="muted">{c.keyword} · {c.source}</div></td><td className="num">{price(c.unit_price)} {c.currency}</td><td className="num">{eur(c.price_eur)}</td><td className="num">{c.moq}</td><td className="num">{c.lead_time_days}</td>
+                    <td>{day(c.valid_until)} {c.expired && <span className="tag bad">{tr("expired")}</span>}</td></tr>))}</tbody>
               </table>
               <div className="letter"><b>{tr("Import a price list (CSV)")}</b>
                 <p className="muted">{tr("Columns: keyword, description, unit_price, currency (EUR/RSD/USD), moq (optional), lead_time_days, valid_until (YYYY-MM-DD). Comma, semicolon or tab separated; decimal comma is fine. A keyword the supplier already has is updated. If any row is invalid nothing is imported.")}</p>
@@ -174,7 +174,7 @@ export default function Suppliers() {
                 {prev && (<table>
                     <thead><tr><th>{tr("Line")}</th><th>{tr("Key")}</th><th>{tr("Price")}</th><th>MOQ</th><th>{tr("Lead time")}</th><th>{tr("Valid until")}</th><th>{tr("Result")}</th></tr></thead>
                     <tbody>{prev.rows.map((r: any) => (
-                      <tr key={r.line}><td className="num">{r.line}</td><td>{r.data.keyword}</td><td className="num">{r.data.unit_price} {r.data.currency}</td><td className="num">{r.data.moq}</td><td className="num">{r.data.lead_time_days}</td><td>{r.data.valid_until}</td>
+                      <tr key={r.line}><td className="num">{r.line}</td><td>{r.data.keyword}</td><td className="num">{price(r.data.unit_price)} {r.data.currency}</td><td className="num">{r.data.moq}</td><td className="num">{r.data.lead_time_days}</td><td>{day(r.data.valid_until)}</td>
                         <td>{r.ok ? <span className={`tag ${r.action === "add" ? "ok" : "acc"}`}>{tb(r.action)}</span> : <span className="err">{r.errors.map((x: string) => tb(x)).join("; ")}</span>}</td></tr>))}</tbody>
                   </table>)}
               </div>

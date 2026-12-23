@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { tb, tr, trn } from "../lib/i18n";
+import { tb, tr, trn, day } from "../lib/i18n";
 import { api } from "../lib/api";
 import { usePerson } from "../lib/person";
 
@@ -30,7 +30,7 @@ export default function Checklists() {
 
   return (
     <>
-      <div className="err" data-testid="checklist-draft">{trn("{0} {1} Pages read on {2}. Lines say \"not found\" where the pages read did not answer; nothing is filled in from memory.", <b>{tr("Draft.")}</b>, tb(d.note), d.checked_on)}</div>
+      <div className="err" data-testid="checklist-draft">{trn("{0} {1} Pages read on {2}. Lines say \"not found\" where the pages read did not answer; nothing is filled in from memory.", <b>{tr("Draft.")}</b>, tb(d.note), day(d.checked_on))}</div>
       {err && <div className="err">{err}</div>}
       {d.areas.map((a: any) => (
         <section key={a.key} data-testid={`area-${a.key}`}>
@@ -40,12 +40,12 @@ export default function Checklists() {
               <div className="row" style={{ marginBottom: ".2rem" }}>
                 <b>{tb(i.title)}</b>
                 <span className="tag">{tr("draft")}</span>
-                {i.date && <span className={`tag ${i.date_marked ? "bad" : "ok"}`} title={tb(BASIS[i.date_basis])}>{i.date}{i.date_marked ? ` ${tr("· check")}` : ""}</span>}
+                {i.date && <span className={`tag ${i.date_marked ? "bad" : "ok"}`} title={tb(BASIS[i.date_basis])}>{day(i.date)}{i.date_marked ? ` ${tr("· check")}` : ""}</span>}
                 <span className={`tag ${i.source_kind === "primary" ? "ok" : ""}`}>{trn("{0} source", tb(i.source_kind))}</span>
               </div>
               <p style={{ margin: ".2rem 0" }}>{tb(i.detail)}</p>
               {i.ask && <p className="muted" style={{ margin: ".2rem 0" }}>{trn("To check: {0}", tb(i.ask))}</p>}
-              <p className="muted" style={{ margin: ".2rem 0" }}>{tr("Source:")}{" "}<a href={i.source_url} target="_blank" rel="noreferrer">{i.source_url}</a>{" "}{trn("· read {0} · “{1}”{2}", i.checked_on, i.quote, i.date_marked ? ` · ${tb(BASIS[i.date_basis])}` : "")}</p>
+              <p className="muted" style={{ margin: ".2rem 0" }}>{tr("Source:")}{" "}<a href={i.source_url} target="_blank" rel="noreferrer">{i.source_url}</a>{" "}{trn("· read {0} · “{1}”{2}", day(i.checked_on), i.quote, i.date_marked ? ` · ${tb(BASIS[i.date_basis])}` : "")}</p>
               <div className="row">
                 <input placeholder={tr("note (needed for “does not apply”)")} style={{ minWidth: "16rem" }} value={notes[i.key] ?? i.progress?.note ?? ""} onChange={(e) => setNotes({ ...notes, [i.key]: e.target.value })} />
                 <button disabled={!who} onClick={() => set(i.key, "done")}>{tr("Checked")}</button>

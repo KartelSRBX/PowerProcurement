@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { dateLocale, tb, tr, trn } from "../../lib/i18n";
+import { day, tb, tr, trn } from "../../lib/i18n";
 import { api, fmtDate } from "../../lib/api";
 
 const STATUSES: [string, string][] = [["ordered", "ordered, no confirmation yet"], ["confirmed", "supplier confirmed the date"], ["shipped", "shipped"], ["delivered", "delivered"], ["cancelled", "cancelled"]];
-const day = (iso?: string | null) => (iso ? new Date(iso + "T00:00:00").toLocaleDateString(dateLocale()) : tr("not set"));
 
 /** The delivery record of one order: the date the supplier is expected to deliver, where the goods are, and why dates moved. */
 export function Delivery({ po, who }: { po: any; who: string }) {
@@ -41,7 +40,7 @@ export function Delivery({ po, who }: { po: any; who: string }) {
       <div className="row"><b>{tr("Delivery")}</b>
         <span className={`tag ${d.status === "delivered" ? "ok" : d.overdue_days > 0 ? "bad" : "acc"}`}>{tb(d.status_label)}</span>
         {d.overdue_days > 0 && <span className="tag bad">{trn("{0} day(s) overdue", d.overdue_days)}</span>}
-        <span>{trn("expected {0}", <b>{day(d.promised_date)}</b>)}{d.delivered_date && <>{" "}{trn("· delivered {0}", <b>{day(d.delivered_date)}</b>)}</>}</span></div>
+        <span>{trn("expected {0}", <b>{(day(d.promised_date) || tr("not set"))}</b>)}{d.delivered_date && <>{" "}{trn("· delivered {0}", <b>{(day(d.delivered_date) || tr("not set"))}</b>)}</>}</span></div>
       {d.status === "ordered" && <div className="muted">{tr("The date is calculated from the offer’s lead time. Record the supplier’s own confirmation when it arrives.")}</div>}
       {!d.final && <div className="row">
         <label>{tr("Expected on")}{" "}<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
@@ -54,7 +53,7 @@ export function Delivery({ po, who }: { po: any; who: string }) {
       <table><thead><tr><th>{tr("When")}</th><th>{tr("What")}</th><th>{tr("From")}</th><th>{tr("To")}</th><th>{tr("Why")}</th><th>{tr("By")}</th></tr></thead><tbody>
         {d.history.map((h: any) => <tr key={h.id}><td>{fmtDate(h.at)}</td>
           <td>{h.kind === "promised_date" ? tr("expected date") : h.kind === "delivered_date" ? tr("delivery date") : tr("status")}</td>
-          <td>{h.old ?? "-"}</td><td>{tb(h.new)}</td><td className="muted">{tb(h.reason)}</td><td>{h.by}</td></tr>)}</tbody></table>
+          <td>{h.old ? tb(day(h.old)) : "-"}</td><td>{tb(day(h.new))}</td><td className="muted">{tb(h.reason)}</td><td>{h.by}</td></tr>)}</tbody></table>
     </div>
   );
 }

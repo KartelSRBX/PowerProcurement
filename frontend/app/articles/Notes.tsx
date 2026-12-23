@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { tb, tr } from "../lib/i18n";
+import { tb, tr, day } from "../lib/i18n";
 import { api } from "../lib/api";
 
 const REL: Record<string, string> = { replacement: "replacement (the second takes over from the first)", equivalent: "equivalent (either can stand in for the other)" };
@@ -39,7 +39,7 @@ export function Notes({ person }: { person: string }) {
       </div>
       {d.records.length > 0 && <table><thead><tr><th>{tr("Article")}</th><th>{tr("Manufacturer")}</th><th>{tr("End of life")}</th><th>{tr("By")}</th><th></th></tr></thead><tbody>
         {d.records.map((x) => <tr key={x.id}><td>{tb(x.label)}</td><td>{x.brand ?? <span className="muted">-</span>}</td>
-          <td>{x.eol ? <><span className="tag bad">{tr("end of life")}</span> {x.eol_since && tr("since {0}", x.eol_since)} <span className="muted">{x.eol_note}</span></> : <span className="muted">{tr("no")}</span>}</td><td>{x.set_by}</td>
+          <td>{x.eol ? <><span className="tag bad">{tr("end of life")}</span> {x.eol_since && tr("since {0}", day(x.eol_since))} <span className="muted">{x.eol_note}</span></> : <span className="muted">{tr("no")}</span>}</td><td>{x.set_by}</td>
           <td><button disabled={!named} onClick={() => run(() => api(`/articles/notes/${x.id}?removed_by=${encodeURIComponent(person)}`, { method: "DELETE" }))}>{tr("remove")}</button></td></tr>)}</tbody></table>}
 
       <h2>{tr("Replacements and equivalents")}</h2>

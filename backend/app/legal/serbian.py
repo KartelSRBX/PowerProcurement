@@ -111,8 +111,18 @@ def hits(kind: str, folded: str) -> int:
 _NUM_WORDS = {
     "jedan": 1, "jedna": 1, "jedne": 1, "jednu": 1, "dva": 2, "dve": 2, "tri": 3, "cetiri": 4, "pet": 5, "sest": 6,
     "sedam": 7, "osam": 8, "deset": 10, "dvanaest": 12, "cetrnaest": 14, "petnaest": 15, "dvadeset": 20,
-    "trideset": 30, "cetrdeset pet": 45, "sezdeset": 60, "devedeset": 90, "sto dvadeset": 120,
+    "trideset": 30, "sezdeset": 60, "devedeset": 90, "sto dvadeset": 120, "devet": 9, "jedanaest": 11,
+    "trinaest": 13, "sesnaest": 16, "sedamnaest": 17, "osamnaest": 18, "devetnaest": 19, "cetrdeset": 40,
+    "pedeset": 50, "sedamdeset": 70, "osamdeset": 80, "sto": 100, "sto osamdeset": 180,
 }  # fmt: skip
+_TENS = [w for w, n in _NUM_WORDS.items() if 20 <= n < 100 and n % 10 == 0]
+_NUM_WORDS |= {
+    f"{ten}{link}{one}": _NUM_WORDS[ten] + n
+    for ten in _TENS
+    for one, n in list(_NUM_WORDS.items())
+    if n < 10
+    for link in (" ", " i ")
+}
 _N = r"(?P<n>\d{1,3}|" + "|".join(sorted(_NUM_WORDS, key=len, reverse=True)) + r")\b(?:\s*\([^)\n]{1,30}\))?"
 _UNIT = W(
     r"\s*(?:kalendarsk\w+\s+|radn\w+\s+|bankarsk\w+\s+)?(?P<u>dan(?:a|i)?|cas(?:a|ova)?|sat(?:a|i)?|nedelj\w+|mesec\w*|godin\w*)\b"
@@ -124,7 +134,7 @@ def _num(token: str) -> int:
     return int(token) if token.isdigit() else _NUM_WORDS[token]
 
 
-def _in_days(m: re.Match) -> float:
+def in_days(m: re.Match) -> float:
     n, u = _num(m.group("n")), m.group("u")
     each = {"d": 1, "c": 1 / 24, "s": 1 / 24, "n": 7, "m": 30, "g": 365}[u[0]]
     return n * each
@@ -179,17 +189,23 @@ def facts(text: str, folded: str, types: list[str], add: Callable[[str, Any, re.
     def around(m: re.Match) -> str:
         return fold(quote(m))
 
-    if "payment" in types:
-        seen = set()
+    seen = set()
+    if "payment" not in types:  # a payment term that stands in a clause about something else
+        term = r"(?:rok\w* placanja|placanj\w* (?:je )?odlozen\w*|odlozen\w* placanj\w*|valut\w* placanja|valuta)"
+        for m in each(rf"{term}[^.\d]{{0,40}}?{DAYS}"):
+            if m.start("n") not in seen:
+                seen.add(m.start("n"))
+                add("payment_days", round(in_days(m)), m)
+    else:
         clear = rf"(?:rok\w* (?:za )?placanja|odlozen\w*|odlo(?:g|z)\w*|valut\w*)[^.\d]{{0,40}}?{DAYS}"
         of_invoice = rf"{DAYS} (?:od|po|nakon) [^.,]{{0,40}}?(?:faktur|racun)"
         for m in each(clear):
             seen.add(m.start("n"))
-            add("payment_days", round(_in_days(m)), m)
+            add("payment_days", round(in_days(m)), m)
         for m in each(rf"{of_invoice}"):
             if m.start("n") not in seen:
                 seen.add(m.start("n"))
-                add("payment_days", round(_in_days(m)), m)
+                add("payment_days", round(in_days(m)), m)
         for m in each(rf"(?:u roku(?: od)?|najkasnije(?: u roku od)?|nakon|po isteku)\s+{DAYS}"):
             s = around(m)
             if (
@@ -197,7 +213,7 @@ def facts(text: str, folded: str, types: list[str], add: Callable[[str, Any, re.
                 and re.search(W(r"plat|plac|izmir"), s)
                 and not re.search(W(r"isporuc|isporuk|dostav|reklam|otklon|obavest"), s)
             ):
-                add("payment_days", round(_in_days(m)), m)
+                add("payment_days", round(in_days(m)), m)
     pct = r"(?<![\d.,])(\d{1,3})\s*(?:%|odsto|procenata)"
     ahead = r"(?:avans\w*|unapred|predracun\w*|predujam)"
     found = False
@@ -235,7 +251,7 @@ def facts(text: str, folded: str, types: list[str], add: Callable[[str, Any, re.
     if {"warranty", "inspection", "termination", "term"} & set(types):
         for m in each(rf"(?:u roku(?: od)?|najkasnije(?: u roku od)?)\s+{DAYS}"):
             if re.search(W(r"prigovor|reklam|obavest|prijav|primedb|otkaz|raskid|raskin"), around(m)):
-                add("notice_days", {"days": _in_days(m), "types": list(types)}, m)
+                add("notice_days", {"days": in_days(m), "types": list(types)}, m)
     for m in each(
         r"automatski[^.]{0,30}(?:produz|obnavlj|obnov)\w*|(?:produz|obnavlj|obnov)\w*[^.]{0,30}automatski|precutno[^.]{0,30}(?:produz|obnavlj|obnov)\w*|smatra(?:ce)? se [^.]{0,30}(?:produzen|obnovljen)\w*"
     ):
@@ -244,7 +260,7 @@ def facts(text: str, folded: str, types: list[str], add: Callable[[str, Any, re.
         rf"{DAYS}\s*(?:pre isteka|unapred)|otkazn\w+ rok\w*[^.]{{0,40}}?{DAYS.replace('?P<n>', '?P<n2>').replace('?P<u>', '?P<u2>')}"
     ):
         if m.group("n"):
-            add("renewal_notice_days", round(_in_days(m)), m)
+            add("renewal_notice_days", round(in_days(m)), m)
         else:
             unit = {"d": 1, "n": 7, "m": 30, "g": 365}.get(m.group("u2")[0], 0)
             add("renewal_notice_days", _num(m.group("n2")) * unit, m)
@@ -254,7 +270,7 @@ def facts(text: str, folded: str, types: list[str], add: Callable[[str, Any, re.
         ):
             before = [*re.finditer(W(DAYS), folded[max(0, m.start() - 160) : m.start()])]
             near = before[-1] if before else re.search(W(DAYS), folded[m.start() : m.end() + 120])
-            add("deemed_acceptance", round(_in_days(near)) if near else True, m)
+            add("deemed_acceptance", round(in_days(near)) if near else True, m)
     law = False
     for m in each(
         r"(?:merodavn\w+|primen\w+|tumac\w+|regulis\w+|vazi\w*|podleze)[^.]{0,120}|(?:zakon\w*|prav\w+|propis\w*)[^.]{0,60}(?:primenj|merodavn)[^.]{0,60}"

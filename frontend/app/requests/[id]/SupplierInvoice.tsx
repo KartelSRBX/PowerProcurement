@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { numLocale, tb, tr, trn } from "../../lib/i18n";
+import { numLocale, tb, tr, trn, day } from "../../lib/i18n";
 import { api, fmtDate } from "../../lib/api";
 
 const money = (n: number | null | undefined, cur = "") => (n == null ? "-" : `${n.toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`.trim());
@@ -52,7 +52,7 @@ export function SupplierInvoice({ po, who }: { po: any; who: string }) {
     <div className="letter" data-testid="supplier-invoice">
       <div className="row"><b>{tr("Supplier invoice")}</b>
         {!inv && <span className="muted">{tr("none entered yet")}</span>}
-        {inv && <><span>{trn("{0} · {1} · {2} without VAT", inv.number, inv.invoice_date, <b>{money(inv.total_net, inv.currency)}</b>)}{inv.vat_amount != null && <>{" "}{trn("(VAT {0})", money(inv.vat_amount, inv.currency))}</>}</span>
+        {inv && <><span>{trn("{0} · {1} · {2} without VAT", inv.number, day(inv.invoice_date), <b>{money(inv.total_net, inv.currency)}</b>)}{inv.vat_amount != null && <>{" "}{trn("(VAT {0})", money(inv.vat_amount, inv.currency))}</>}</span>
           <span className={`tag ${c.status === "matches" ? "ok" : "bad"}`}>{c.status === "matches" ? tr("matches the order") : tr("differs from the order")}</span>
           {inv.accepted_by && <span className="tag ok">{trn("accepted by {0}", inv.accepted_by)}</span>}</>}
         {!open && !inv?.accepted_by && <button disabled={!who} onClick={() => (inv ? edit() : setOpen(true))}>{inv ? tr("Change") : tr("Enter invoice")}</button>}</div>

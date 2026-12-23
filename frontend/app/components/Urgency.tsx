@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { tb, tr, trn } from "../lib/i18n";
+import { tb, tr, trn, day } from "../lib/i18n";
 import { api } from "../lib/api";
 
 const TAG: Record<string, string> = { overdue: "bad", today: "bad", soon: "warn", later: "", no_date: "" };
@@ -23,7 +23,7 @@ export function UrgentBoard() {
         {v.items.map((i: any) => (
           <tr key={i.request_id}>
             <td><Link href={`/requests/${i.request_id}`}>{i.request_id}</Link></td><td>{i.sender}</td><td>{i.subject}</td>
-            <td>{i.respond_by ?? <span className="muted">{tr("not set")}</span>}</td>
+            <td>{day(i.respond_by) || <span className="muted">{tr("not set")}</span>}</td>
             <td><span className={`tag ${TAG[i.state]}`}>{when(i.state, i.days_left)}</span> {i.urgent && <span className="tag bad">{tr("urgent")}</span>}</td>
             <td><span className="tag">{tb(i.stage)}</span></td><td className="muted">{tb(i.next)}{i.note ? ` · ${tb(i.note)}` : ""}</td>
           </tr>))}
@@ -55,8 +55,8 @@ export function UrgencyPanel({ id, who }: { id: string | number; who: string }) 
       <div className="row">
         <b>{tr("Urgency")}</b>
         {d.urgent && <span className="tag bad">{tr("urgent")}</span>}
-        {d.respond_by && <span className={`tag ${TAG[d.state]}`}>{trn("reply by {0}: {1}", d.respond_by, when(d.state, d.days_left))}</span>}
-        {d.needed_by && <span className="muted">{trn("customer needs the goods by {0}", d.needed_by)}{d.needed_in_days != null ? ` ${tr("({0} day(s))", d.needed_in_days)}` : ""}</span>}
+        {d.respond_by && <span className={`tag ${TAG[d.state]}`}>{trn("reply by {0}: {1}", day(d.respond_by), when(d.state, d.days_left))}</span>}
+        {d.needed_by && <span className="muted">{trn("customer needs the goods by {0}", day(d.needed_by))}{d.needed_in_days != null ? ` ${tr("({0} day(s))", d.needed_in_days)}` : ""}</span>}
         {d.set_by && <span className="muted">{trn("set by {0}", d.set_by)}</span>}
       </div>
       <div className="row">

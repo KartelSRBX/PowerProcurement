@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { tb, tr, trn } from "../../lib/i18n";
+import { tb, tr, trn, day } from "../../lib/i18n";
 import { api, eur, dec } from "../../lib/api";
 import { AiOff, aiTag } from "../../lib/ai";
 import { MailTo } from "../../lib/mail";
@@ -115,7 +115,7 @@ export function ReplyPanel({ id, who, ai, d, act, post }: Ctx) {
           {priced.length > 0 && <p className="muted">{trn("Sum of the lines: {0} {1}.", dec(linesSum, 2), form.currency)}{priced.length < items.length ? ` ${tr("Items without a price make this offer incomplete.")}` : ""}{Math.abs(linesSum - Number(form.total_price)) > 0.01 * linesSum ? ` ${tr("It differs from the total above.")}` : ""}
             {" "}<button onClick={() => set("total_price", linesSum.toFixed(2))}>{tr("Use as total")}</button></p>}
         </details>
-        {(rep.payment_terms || rep.warranty || rep.valid_until) && <p className="muted">{[rep.payment_terms && tr("terms: {0}", rep.payment_terms), rep.warranty && tr("warranty: {0}", rep.warranty), rep.valid_until && tr("valid until {0}", rep.valid_until)].filter(Boolean).join(" · ")}</p>}
+        {(rep.payment_terms || rep.warranty || rep.valid_until) && <p className="muted">{[rep.payment_terms && tr("terms: {0}", rep.payment_terms), rep.warranty && tr("warranty: {0}", rep.warranty), rep.valid_until && tr("valid until {0}", day(rep.valid_until))].filter(Boolean).join(" · ")}</p>}
         <div className="row"><button className="primary" disabled={!form.total_price || !form.lead_time_days} onClick={save}>{tr("Save as offer")}</button>
           <span className="muted">{tr("Nothing counts as an offer until you save it.")}</span></div>
       </>}
@@ -211,7 +211,7 @@ export function CustomerReply({ quote, who, ai, d, act, post }: Ctx & { quote: a
       <div className="row"><button disabled={!ai || !text.trim()} onClick={() => act(async () => { setMsg(""); setRead(await post(`/quotes/${quote.id}/customer-reply/read`, { text })); })}>{tr("Read with AI")}</button>
         <button disabled={!ai || answered} onClick={() => act(async () => { await post(`/quotes/${quote.id}/reminder`); setMsg(tr("Reminder drafted. It waits in the approval queue.")); })}>{tr("Draft a reminder")}</button>
         {msg && <span className="muted">{msg}</span>}</div>
-      {read && <div className="row"><span>{trn("AI reads it as {0}{1}{2}.", <b>{tb(KIND[read.kind])}</b>, read.price ? ` ${tr("at {0} {1}", read.price, read.currency)}` : "", read.reason ? ` (${tb(read.reason)})` : "")}</span>
+      {read && <div className="row"><span>{trn("AI reads it as {0}{1}{2}.", <b>{tb(KIND[read.kind])}</b>, read.price ? ` ${tr("at {0} {1}", eur(read.price), read.currency)}` : "", read.reason ? ` (${tb(read.reason)})` : "")}</span>
         {read.kind !== "unclear" && <button className="primary" disabled={!who} onClick={() => act(async () => { await post(`/quotes/${quote.id}/outcome`, { kind: read.kind, ...(read.kind === "counter" ? { price: read.price, currency: read.currency } : {}), confirmed_by: who }); setRead(null); setText(""); })}>{tr("Record this answer")}</button>}
         <span className="muted">{tr("Nothing is recorded until you press the button.")}</span></div>}
       {reminders.map((l) => <div key={l.id} className="muted">{trn("Reminder: {0}{1}", tb(l.status), aiTag(l.drafted_by))}</div>)}

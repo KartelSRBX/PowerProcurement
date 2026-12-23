@@ -99,6 +99,30 @@ TEXT = {
 }
 
 
+# Units as customers write them, by the language of the order. Metric ones (kg, m, l) are the same in both.
+UNITS = {
+    "en": {
+        "pcs": ("kom", "komad", "komada", "komadi"),
+        "pack": ("pak", "pakovanje", "pakovanja", "paket", "paketa"),
+        "box": ("kut", "kutija", "kutije"),
+        "pair": ("par", "pari", "para"),
+        "set": ("komplet", "kompleta", "garnitura", "set"),
+        "roll": ("rol", "rolna", "rolne", "rolni"),
+        "bag": ("dzak", "dzaka", "dzakova", "vreca", "vrece"),
+        "pallet": ("pal", "paleta", "palete"),
+        "m": ("metar", "metara", "metra"),
+        "l": ("lit", "litar", "litara", "litra"),
+    },
+    "sr": {"kom": ("pc", "pcs", "piece", "pieces", "ea")},
+}
+
+
+def unit_name(unit: str | None, lang: str) -> str | None:
+    """The unit in the language of the order; one we do not know stays as the customer wrote it."""
+    plain = (unit or "").strip().rstrip(".").casefold().translate(str.maketrans("žšćč", "zscc"))
+    return next((name for name, others in UNITS.get(lang, {}).items() if plain in others), unit)
+
+
 @dataclass(frozen=True)
 class OrderLine:
     description: str
@@ -206,7 +230,7 @@ def build(
                 i.description,
                 i.part_number,
                 i.quantity,
-                i.unit,
+                unit_name(i.unit, lang),
                 prices.get(i.id),
                 codes.get(i.description.strip().casefold()),
             )

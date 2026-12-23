@@ -30,6 +30,11 @@ export const getLang = () => current;
 export const numLocale = () => (current === "sr" ? "sr-Latn-RS" : "en");
 export const dateLocale = () => (current === "sr" ? "sr-Latn-RS" : "en-GB");
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A date without a time, "2027-01-08", the way the reader writes it; anything else comes back as it is. */
+export const day = (iso?: string | null) =>
+  iso && ISO_DAY.test(iso) ? new Date(iso + "T00:00:00").toLocaleDateString(dateLocale(), { day: "numeric", month: "numeric", year: "numeric" }).replace(/\.$/, "") : iso ?? "";
+
 const found = (text: string) => (current === "sr" ? SR[text] ?? text : text);
 
 /** Interface text. The English text is the key; {0}, {1} are filled with the arguments. */
@@ -73,6 +78,7 @@ export function tb(text: any): any {
 /** A value inside a server text: one text, or a list of known ones. An entry may have a comma of its own
  *  ("import clearance, duty and taxes"), so the longest one that fits is taken first. */
 function tbList(value: string): string {
+  if (ISO_DAY.test(value)) return day(value);
   const parts = value.split(", ");
   const out: string[] = [];
   for (let i = 0; i < parts.length;) {

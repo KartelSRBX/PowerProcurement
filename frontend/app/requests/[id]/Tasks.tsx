@@ -41,7 +41,7 @@ export function TasksPanel({ id, who, stage, act, post }: Props) {
         {t.drift === "behind" && <span className="tag warn" title={tr("The request is past this step but the task is still open")}>{tr("task is behind")}</span>}
         {t.drift === "ahead" && <span className="tag warn" title={tr("The task is closed but the app does not show this step done yet")}>{tr("task is ahead")}</span>}
         <select value={t.state} disabled={!who} onChange={(e) => run(() => post(`/tasks/${t.id}/state`, { state: e.target.value, by: who }))}>
-          {STATES.map((s) => <option key={s}>{s}</option>)}
+          {STATES.map((s) => <option key={s} value={s}>{tb(s)}</option>)}
         </select>
       </div>
       <div className="bar" style={{ marginLeft: depth * 22 + 8, gridTemplateColumns: "minmax(12rem, 26rem) 1fr 2.5rem" }}>
@@ -56,7 +56,7 @@ export function TasksPanel({ id, who, stage, act, post }: Props) {
   );
 
   return (
-    <section><h2>{trn("Tasks in {0}", tb(PROVIDER[provider]))}</h2>
+    <section><h2>{provider === "off" ? tr("Tasks") : trn("Tasks: {0}", tb(PROVIDER[provider]))}</h2>
       {provider === "off" && <p className="muted">{tr("Tasks are switched off. Choose Bitrix24, Excel or the demo on the")}{" "}<Link href="/tasks">{tr("Tasks page")}</Link>.</p>}
       {provider !== "off" && <>
         {provider === "demo" && <p className="muted">{tr("Demo mode: the “portal” is simulated inside this app. Nothing is sent to Bitrix24.")}</p>}

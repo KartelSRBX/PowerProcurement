@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { tb, tr, trn } from "../lib/i18n";
+import { tb, tr, trn, day } from "../lib/i18n";
 import { api, fmtDate, dec } from "../lib/api";
 import { usePerson } from "../lib/person";
 import { AiUsage } from "./AiUsage";
@@ -149,7 +149,7 @@ export default function Settings() {
         {d.fx.history.length > 0 && (<table>
             <thead><tr><th>{tr("Rate date")}</th><th>{tr("RSD per EUR")}</th><th>{tr("USD per EUR")}</th><th>{tr("Fetched")}</th></tr></thead>
             <tbody>{d.fx.history.map((h: any, i: number) => (
-              <tr key={i}><td>{h.rate_date}</td><td className="num">{dec(h.rsd_per_eur, 4)}</td><td className="num">{dec(h.usd_per_eur, 4)}</td><td className="muted">{fmtDate(h.fetched_at)}</td></tr>
+              <tr key={i}><td>{day(h.rate_date)}</td><td className="num">{dec(h.rsd_per_eur, 4)}</td><td className="num">{dec(h.usd_per_eur, 4)}</td><td className="muted">{fmtDate(h.fetched_at)}</td></tr>
             ))}</tbody>
           </table>)}
       </section>

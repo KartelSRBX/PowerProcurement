@@ -7,7 +7,7 @@ import pytest
 from openpyxl import load_workbook
 
 from app.models import Supplier
-from app.orders.document import OrderDoc, OrderLine, unit_price
+from app.orders.document import OrderDoc, OrderLine, unit_name, unit_price
 from tests.test_quote_pdf import COMPANY, client, text_of  # noqa: F401
 
 TODAY = date.today()
@@ -165,3 +165,20 @@ def test_difference_to_the_offer_total_is_named(total, want):
 
 def test_unit_price_keeps_the_suppliers_decimals():
     assert [unit_price(x, "en") for x in (3, 0.11, 0.125, 0.0043)] == ["3.00", "0.11", "0.125", "0.0043"]
+
+
+@pytest.mark.parametrize(
+    "unit, lang, want",
+    [
+        ("kom", "en", "pcs"),
+        ("Kom.", "en", "pcs"),
+        ("džak", "en", "bag"),
+        ("kg", "en", "kg"),
+        ("kom", "sr", "kom"),
+        ("pcs", "sr", "kom"),
+        ("šleper", "en", "šleper"),
+        (None, "en", None),
+    ],
+)
+def test_units_are_in_the_language_of_the_order(unit, lang, want):
+    assert unit_name(unit, lang) == want

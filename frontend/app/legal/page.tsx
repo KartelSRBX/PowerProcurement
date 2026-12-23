@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { tb, tr, trn } from "../lib/i18n";
+import { tb, tr, trn, day } from "../lib/i18n";
 import { api } from "../lib/api";
 import { Cite, ROLE_LABEL, Sev, toBase64 } from "../lib/legal";
 import { usePerson } from "../lib/person";
@@ -92,7 +92,7 @@ function Contracts() {
           {pf.bottlenecks.length === 0 ? <p className="muted">{tr("Nothing yet. Add a contract to see which problems repeat across contracts.")}</p>
             : <table><tbody>{pf.bottlenecks.map((b: any) => <tr key={b.rule + b.title}><td>{tb(b.title)}</td><td className="num">{trn("{0} contract{1}", b.contracts, b.contracts === 1 ? "" : "s")}</td></tr>)}</tbody></table>}
           {pf.expiring_90_days.length > 0 && <><h2 style={{ marginTop: "1rem" }}>{tr("Ending within 90 days")}</h2>
-            {pf.expiring_90_days.map((x: any) => <div key={x.id}><Link href={`/legal/contracts/${x.id}`}>{tb(x.title)}</Link> <span className="muted">{x.expires_on}</span></div>)}</>}
+            {pf.expiring_90_days.map((x: any) => <div key={x.id}><Link href={`/legal/contracts/${x.id}`}>{tb(x.title)}</Link> <span className="muted">{day(x.expires_on)}</span></div>)}</>}
           {pf.auto_renewing.length > 0 && <><h2 style={{ marginTop: "1rem" }}>{tr("Renew automatically")}</h2>
             {pf.auto_renewing.map((x: any) => <div key={x.id}><Link href={`/legal/contracts/${x.id}`}>{tb(x.title)}</Link></div>)}</>}
           {pf.counterparties.length > 0 && <><h2 style={{ marginTop: "1rem" }}>{tr("Risk by other party")}</h2>

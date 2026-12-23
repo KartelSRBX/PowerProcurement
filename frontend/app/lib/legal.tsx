@@ -26,7 +26,7 @@ export function Sev({ s }: { s: string }) {
 export function Cite({ c }: { c: any }) {
   return (
     <span className={`cite ${c.status}`} title={`${tb(c.title) || c.source}${c.heading ? " · " + tb(c.heading) : ""} — ${tb(CITE_LABEL[c.status]) ?? tb(c.status)}`}>
-      {c.short}{c.article ? ` ${tr("art. {0}", c.article)}` : ""} · {tb(CITE_LABEL[c.status]) ?? tb(c.status)}
+      {tb(c.short)}{c.article ? ` ${tr("art. {0}", c.article)}` : ""} · {tb(CITE_LABEL[c.status]) ?? tb(c.status)}
     </span>
   );
 }

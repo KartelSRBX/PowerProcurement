@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { tb, tr, trn } from "../lib/i18n";
-import { api, eur, dec } from "../lib/api";
+import { api, eur, dec, num } from "../lib/api";
 import { MailTo, useDemo } from "../lib/mail";
 import { usePerson } from "../lib/person";
 
@@ -78,7 +78,7 @@ function Inner() {
                   <tr key={r.offer_id} className={r.excluded ? "" : "click"} style={r.excluded ? { opacity: 0.6 } : undefined} onClick={() => !r.excluded && setOfferId(r.offer_id)}>
                     <td><input type="radio" disabled={!!r.excluded} checked={offerId === r.offer_id} readOnly /></td>
                     <td>{r.supplier} ({r.country}){r.flags.length > 0 && <div className="muted">{r.flags.map((x: string) => tb(x)).join("; ")}</div>}{r.excluded && <div className="err">{trn("excluded: {0}", tb(r.excluded))}</div>}</td>
-                    <td className="num">{r.excluded ? "—" : <b>{r.total}</b>}</td><td className="num">{eur(r.landed_cost_eur)}<div><span className={`tag ${r.cost_source === "calculation" ? "ok" : "warn"}`} title={tb(r.cost_note)}>{tb(r.cost_source)}</span></div></td><td className="num">{r.lead_time_days}</td>
+                    <td className="num">{r.excluded ? "—" : <b>{num(r.total)}</b>}</td><td className="num">{eur(r.landed_cost_eur)}<div><span className={`tag ${r.cost_source === "calculation" ? "ok" : "warn"}`} title={tb(r.cost_note)}>{tb(r.cost_source)}</span></div></td><td className="num">{r.lead_time_days}</td>
                   </tr>))}</tbody>
               </table>)}
             <p className="muted">{tr("Scores are computed by code with fixed formulas, not by AI. Cost is a saved landed-cost calculation where there is one (")}<Link href="/calculator">{tr("Calculator")}</Link>{tr("); otherwise a flat estimate of duties and delivery by country.")}</p>

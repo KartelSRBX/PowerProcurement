@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { tb, tr, trn } from "../../lib/i18n";
+import { tb, tr, trn, day } from "../../lib/i18n";
 import { api } from "../../lib/api";
 
 /** What a person recorded about the articles on this request: end of life, and the replacements and equivalents linked to them. */
@@ -15,7 +15,7 @@ export function ItemNotes({ id, refresh }: { id: string | number; refresh: unkno
       {notes.map((n) => <div className="letter" key={n.item_id}>
         <div className="row"><b>{n.description}</b>
           {n.record?.brand && <span className="tag">{n.record.brand}</span>}
-          {n.record?.eol && <span className="tag bad">{trn("end of life{0}", n.record.eol_since ? ` ${tr("since {0}", n.record.eol_since)}` : "")}</span>}
+          {n.record?.eol && <span className="tag bad">{trn("end of life{0}", n.record.eol_since ? ` ${tr("since {0}", day(n.record.eol_since))}` : "")}</span>}
           {n.record?.eol_note && <span className="muted">{n.record.eol_note}</span>}</div>
         {n.links.map((l: any) => <div key={l.id} className="muted">{l.relation === "equivalent" ? tr("equivalent to") : l.relation} <b>{tb(l.label)}</b>{l.other_eol && <span className="tag bad" style={{ marginLeft: 4 }}>{tr("also end of life")}</span>}{trn("{0} · entered by {1}", l.note && ` · ${tb(l.note)}`, l.set_by)}</div>)}
       </div>)}

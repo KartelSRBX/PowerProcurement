@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { dateLocale, tb, tr, trn } from "../lib/i18n";
+import { day, tb, tr, trn } from "../lib/i18n";
 import { api } from "../lib/api";
 
 const TAG: Record<string, string> = { overdue: "bad", due: "warn", signed: "ok", not_covered: "", not_set: "" };
 const WORD: Record<string, string> = { overdue: "no contract, deadline passed", due: "no contract yet", signed: "contract in place", not_covered: "not covered", not_set: "not decided" };
 
-const day = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString(dateLocale(), { day: "numeric", month: "numeric", year: "numeric" }).replace(/\.$/, "");
 
 /** Suppliers the law on trade practices covers, and which of them still have no written contract. */
 export function WrittenContractList({ onOpen }: { onOpen: (id: number) => void }) {

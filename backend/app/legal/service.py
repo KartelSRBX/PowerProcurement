@@ -463,10 +463,12 @@ def analyse(session: Session, person: str, contract_id: int) -> dict[str, Any]:
             f.state, f.decided_by, f.decided_at, f.note = kept[quote_key]
         session.add(f)
         made = 1
+    defaults = {r.key: r.params for r in playbook.RULES}
     for r in session.scalars(select(LegalRule).where(LegalRule.enabled.is_(True))):
         if r.role not in ("both", c.role) or r.key not in playbook.CHECKS or not readable:
             continue
-        ctx = playbook.Ctx(role=c.role, text=c.text, clauses=clauses, params=r.params, settings=settings)
+        params = {**defaults.get(r.key, {}), **r.params}  # a limit added after this company was set up
+        ctx = playbook.Ctx(role=c.role, text=c.text, clauses=clauses, params=params, settings=settings)
         for h in playbook.CHECKS[r.key](ctx):
             quote = h.quote.strip()
             if quote and quote not in c.text:

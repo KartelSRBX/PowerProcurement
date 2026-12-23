@@ -119,6 +119,41 @@ def test_payment_terms_against_the_law(client):  # noqa: F811
     assert found(c, 75, role="sell") == []
 
 
+@pytest.mark.parametrize(
+    "goods, fresh",
+    [
+        ("sveže pileće meso", True),
+        ("svež hleb i pecivo", True),
+        ("sveža jaja, voće i povrće", True),
+        ("mleko i jogurt", True),
+        ("свеже пилеће месо", True),
+        ("mleko u prahu i kafu", False),
+        ("trajno mleko", False),
+        ("mleko za telo i šampone", False),
+        ("konzerviranu robu za sveže renovirano mesto prodaje", False),
+        ("ulje, šećer i brašno Mlekare Šabac", False),
+    ],
+)
+def test_fresh_food_by_its_plain_name(client, goods, fresh):  # noqa: F811
+    want = [("payment_over_law", "yellow", "45 days for perishable food")] if fresh else []
+    assert found(client, 45, goods) == want
+
+
+def test_a_term_written_apart_and_a_secured_term(client):  # noqa: F811
+    def terms(sentence, goods=DRY):
+        return found(client, 30, goods, sentence)
+
+    red = [("payment_over_law", "red", "75 days")]
+    assert terms("Plaćanje odloženo, valuta 75 dana.") == red
+    assert terms("Roba se vozi kamionom. Valuta plaćanja je sedamdeset pet dana.") == red
+    guarantee = "Rok plaćanja je 90 dana uz bankarsku garanciju."
+    assert terms(guarantee) == [("payment_over_law", "yellow", "90 days with a bank guarantee")]
+    assert terms(guarantee.replace("uz bankarsku garanciju", "bez bankarske garancije"))[0][1] == "red"
+    parts = "Rok plaćanja je 90 dana, u tri jednake rate."
+    assert terms(parts) == [("payment_over_law", "yellow", "90 days in instalments")]
+    assert terms(parts.replace("90", "120")) == [("payment_over_law", "red", "120 days")]
+
+
 def test_late_cancellation_of_fresh_food(client):  # noqa: F811
     c = client
     late = "Kupac može otkazati porudžbinu najkasnije 5 dana pre isporuke."
@@ -129,3 +164,36 @@ def test_late_cancellation_of_fresh_food(client):  # noqa: F811
     assert found(c, 30, FRESH, free) == [("perishable_cancel", "yellow", "at any time")]
     seller = "Prodavac može otkazati porudžbinu najkasnije 5 dana pre isporuke."
     assert found(c, 30, FRESH, seller) == []
+
+
+@pytest.mark.parametrize(
+    "sentence, extra",
+    [
+        ("Kupac može otkazati porudžbinu najkasnije sedam dana pre isporuke.", "7 days before delivery"),
+        ("Kupac može otkazati porudžbinu 48 sati pre isporuke.", "48 hours before delivery"),
+        (
+            "Kupac može, uz obaveštenje prodavca, otkazati porudžbinu 5 dana pre isporuke.",
+            "5 days before delivery",
+        ),
+        ("Ako prodavac kasni, porudžbinu može otkazati kupac 5 dana pre isporuke.", "5 days before delivery"),
+        (
+            "Otkazivanje porudžbine od strane kupca moguće je dvadeset pet dana ranije.",
+            "25 days before delivery",
+        ),
+        ("Kupac može otkazati porudžbinu uz otkazni rok od 10 dana.", "10 days before delivery"),
+        ("Kupac može otkazati porudžbinu trideset pet dana pre isporuke.", None),
+        ("Ako kupac ne plati u roku od 15 dana, prodavac može otkazati porudžbinu.", None),
+        ("Ako kupac ne plati u roku od 15 dana, prodavac može otkazati porudžbinu bez roka.", None),
+        ("Otkazivanje porudžbine od strane prodavca moguće je 5 dana pre isporuke.", None),
+        ("Kupac može otkazati porudžbinu ako prodavac kasni duže od 5 dana.", None),
+        ("The Buyer may cancel an order seven days before delivery.", "7 days before delivery"),
+        ("The Supplier may cancel an order 5 days before delivery to the Buyer.", None),
+        (
+            "The Buyer may, by notice to the Supplier, cancel an order 24 hours before delivery.",
+            "24 hours before delivery",
+        ),
+    ],
+)
+def test_who_cancels_and_how_late(client, sentence, extra):  # noqa: F811
+    want = [("perishable_cancel", "yellow", extra)] if extra else []
+    assert found(client, 30, FRESH, sentence) == want

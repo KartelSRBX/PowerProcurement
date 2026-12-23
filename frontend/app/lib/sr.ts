@@ -745,7 +745,6 @@ export const SR_UI: Record<string, string> = {
   "price": "cena",
   "lead": "rok",
   "reliab.": "pouzd.",
-  "terms": "uslovi",
   "risk": "rizik",
   "delivery": "isporuka",
   "Cost EUR": "Trošak EUR",
@@ -1298,4 +1297,5 @@ export const SR_UI: Record<string, string> = {
   "From 2027 the law on trade practices asks for a written contract with every supplier of food, agricultural products, household chemicals, paper goods, cosmetics and diapers by 31 March. Later is allowed with a new supplier. This is a reminder, not legal advice; the source is under Checklists.": "Od 2027. zakon o trgovačkim praksama traži pisani ugovor sa svakim dobavljačem hrane, poljoprivrednih proizvoda, kućne hemije, papirne galanterije, kozmetike i pelena do 31. marta. Sa novim dobavljačem može i kasnije. Ovo je podsetnik, a ne pravni savet; izvor je u Kontrolnim listama.",
   "Law on trade practices: food, agricultural products, household chemicals, paper goods, cosmetics, diapers.": "Zakon o trgovačkim praksama: hrana, poljoprivredni proizvodi, kućna hemija, papirna galanterija, kozmetika, pelene.",
   "No supplier is marked as covered yet. Open a supplier and choose under “Written contract”.": "Nijedan dobavljač još nije označen kao obuhvaćen. Otvorite dobavljača i izaberite pod „Pisani ugovor“.",
+  "Tasks: {0}": "Zadaci: {0}",
 };

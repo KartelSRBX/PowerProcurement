@@ -15,7 +15,12 @@ export async function api<T = any>(path: string, init?: RequestInit & { json?: u
   return data as T;
 }
 
-export const eur = (n: number) => n.toLocaleString(numLocale(), { maximumFractionDigits: 2 });
+/** Money: whole amounts without decimals, all others with two. */
+export const eur = (n: number) => n.toLocaleString(numLocale(), { minimumFractionDigits: Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 });
+/** A unit price: two decimals as in money, up to four when the supplier gave them. */
+export const price = (n: number | string) => Number(n).toLocaleString(numLocale(), { minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2, maximumFractionDigits: 4 });
+/** A number as it is, up to four decimals, such as a score. */
+export const num = (n: number | string) => Number(n).toLocaleString(numLocale(), { maximumFractionDigits: 4 });
 export const dec = (n: number, digits = 1) => n.toLocaleString(numLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export const fmtDate = (iso?: string | null) =>

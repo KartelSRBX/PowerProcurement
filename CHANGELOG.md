@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-From a demo to something a company can pilot. 558 tests, migrations 0032 to 0037.
+From a demo to something a company can pilot. 591 tests, migrations 0032 to 0037.
 
 ### Added
 - **Real sending.** Approved letters can leave through the company's own mail server, encrypted only, to an allow-list of addresses or domains;
@@ -12,7 +12,7 @@ From a demo to something a company can pilot. 558 tests, migrations 0032 to 0037
 - **The order as PDF and Excel**, attached to the order letter and kept as sent, with a preview before the approval. The letter itself now names
   unit prices, delivery and payment terms. The Excel file can be loaded into PowerImport without AI.
 - **Law on trade practices (2027).** Suppliers without a written contract by 31 March are listed and shown on Today; the contract check knows the
-  longest payment terms for a buyer in Serbia (60 days, 30 for perishable food); a checklist with quotes from the law.
+  longest payment terms for a buyer in Serbia (60 days, 30 for perishable food, more with a bank guarantee or in instalments) and tells whether the buyer or the seller may cancel; a checklist with quotes from the law.
 - **Serbian interface.** The whole panel and the server's messages, with a language switch; the build fails on a text without a translation.
 - **Scans and photos.** A supplier's scanned PDF or photo is read by the AI: transcript first, then the form, always with a warning to compare.
 - **Live check.** `python -m app.ai.livecheck` runs every AI step once on a real key and reports what passed and the tokens used.
@@ -34,6 +34,7 @@ From a demo to something a company can pilot. 558 tests, migrations 0032 to 0037
 - Mail shows the order and invoice letters as they were sent.
 - A total that differs from the sum of the item prices is flagged when the offer is entered.
 - Requests with a body must be JSON, which closes a way around the cross-site check at sign-in.
+- An order in English names its units in English (kom becomes pcs). Dates, amounts and law names on the Serbian screens follow one format.
 - The API, the panel and the demo inbox listen on this machine only.
 - `DEFAULT_MARKUP`, `PO_BUDGET_LIMIT_EUR`, `FX_*_PER_EUR`, `AI_CONFIDENCE_THRESHOLD` and `FOLLOWUP_AFTER_DAYS` in `.env` now reach the app under Docker.
 

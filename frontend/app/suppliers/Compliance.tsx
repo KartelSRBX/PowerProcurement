@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { tb, tr, trn } from "../lib/i18n";
+import { tb, tr, trn, day } from "../lib/i18n";
 import { api } from "../lib/api";
 
 const TAG: Record<string, string> = { ok: "ok", due_soon: "warn", overdue: "bad", never: "bad" };
@@ -68,12 +68,12 @@ export function CompliancePanel({ supplierId, person, onChanged }: { supplierId:
       {err && <div className="err">{err}</div>}
       <div className="row">
         <b>{tr("Screening")}</b><span className={`tag ${TAG[sc.status]}`}>{tb(WORD[sc.status])}</span>
-        {sc.due_on && <span className="muted">{trn("next by {0} ({1})", sc.due_on, tb(sc.basis))}</span>}
+        {sc.due_on && <span className="muted">{trn("next by {0} ({1})", day(sc.due_on), tb(sc.basis))}</span>}
         {sc.attention && <span className="tag bad">{tr("last result needs attention")}</span>}
       </div>
       {v.history.map((h: any) => (
         <div key={h.id} className="row" style={{ margin: ".2rem 0" }}>
-          <span>{h.checked_on}</span><span>{h.list_name}</span><span className={`tag ${h.result === "clear" ? "ok" : "bad"}`}>{tb(h.result_label)}</span>
+          <span>{day(h.checked_on)}</span><span>{h.list_name}</span><span className={`tag ${h.result === "clear" ? "ok" : "bad"}`}>{tb(h.result_label)}</span>
           <span className="muted">{h.checked_by}{h.note ? ` · ${tb(h.note)}` : ""}</span>
           <button disabled={!named} onClick={() => confirm(tr("Remove this record?")) && run(() => api(`/screenings/${h.id}?removed_by=${encodeURIComponent(person)}`, { method: "DELETE" }))}>{tr("remove")}</button>
         </div>))}

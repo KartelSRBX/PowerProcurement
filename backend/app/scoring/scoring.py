@@ -155,7 +155,7 @@ def score_offers(
             "terms": score_terms(sup, offer.moq_ok),
             "external_risk": score_external_risk(sup),
         }
-        notes = [f"{f['label']} ({f['criterion']} -{f['penalty']})" for f in sup.flags]
+        notes = [f"{f['label']} ({f['criterion'].replace('_', ' ')} −{f['penalty']})" for f in sup.flags]
         use_delivery = weights.delivery_history > 0 and sup.delivery_score is not None
         if use_delivery:
             scores[DELIVERY] = sup.delivery_score

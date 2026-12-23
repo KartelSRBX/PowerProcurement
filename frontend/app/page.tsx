@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { tb, tr, trn } from "./lib/i18n";
+import { tb, tr, trn, day } from "./lib/i18n";
 import { api } from "./lib/api";
 import { usePerson } from "./lib/person";
 import { InvoiceMismatches } from "./components/InvoiceMismatches";
@@ -64,7 +64,7 @@ export default function Home() {
         <table>
           <thead><tr><th>#</th><th>{tr("Customer")}</th><th>{tr("Subject")}</th><th>{tr("Status")}</th></tr></thead>
           <tbody>{reqs.map((r) => (
-            <tr key={r.id}><td><a href={`/requests/${r.id}`}>{r.id}</a></td><td>{r.sender}</td><td>{r.subject}</td><td><span className="tag">{tb(r.status)}</span> {r.urgent && <span className="tag bad">{tr("urgent")}</span>} {r.respond_by && <span className="muted">{trn("reply by {0}", r.respond_by)}</span>}</td></tr>
+            <tr key={r.id}><td><a href={`/requests/${r.id}`}>{r.id}</a></td><td>{r.sender}</td><td>{r.subject}</td><td><span className="tag">{tb(r.status)}</span> {r.urgent && <span className="tag bad">{tr("urgent")}</span>} {r.respond_by && <span className="muted">{trn("reply by {0}", day(r.respond_by))}</span>}</td></tr>
           ))}</tbody>
         </table>
         {reqs.length === 0 && <p className="muted">{tr("No requests yet.")}</p>}

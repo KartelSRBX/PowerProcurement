@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { tr, trn } from "../lib/i18n";
-import { api, eur } from "../lib/api";
+import { api, eur, price } from "../lib/api";
 import { usePerson } from "../lib/person";
 import { Notes } from "./Notes";
 
@@ -15,7 +15,7 @@ function Lines({ g, qty }: { g: any; qty?: number | null }) {
       <thead><tr><th>{tr("Supplier")}</th><th>{tr("Price")}</th><th>{tr("≈ EUR / pc")}</th><th>MOQ</th><th>{tr("Lead time, days")}</th>{qty != null && <th>{tr("Total, EUR")}</th>}<th></th></tr></thead>
       <tbody>{g.lines.map((l: any) => (
         <tr key={l.supplier_id} style={l.sanctioned || l.expired ? { opacity: 0.55 } : undefined}>
-          <td>{l.supplier} ({l.country})</td><td className="num">{l.unit_price} {l.currency}</td>
+          <td>{l.supplier} ({l.country})</td><td className="num">{price(l.unit_price)} {l.currency}</td>
           <td className={`num ${best && l.supplier_id === best.supplier_id ? "best" : ""}`}>{eur(l.price_eur)}</td>
           <td className="num">{l.moq}</td><td className="num">{l.lead_time_days}</td>
           {qty != null && <td className="num">{eur(l.line_total_eur)}</td>}
